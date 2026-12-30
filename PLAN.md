@@ -143,6 +143,8 @@
 
 >   6) **1.18.1 补丁（关于页两处小修）**：`AboutScreen` 图标动画加 `PAGE_ENTER_SETTLE_MS = 320ms` 延迟——`AnimatedContent` 的 push 进场（280ms 从右滑入 22% 宽 + 220ms 淡入）是整页 `graphicsLayer` 位移，图标按 root 坐标算的「屏幕正中」会被整页一起带走，之前一进页面图标偏右；现在等整页停稳、图标才在屏幕正中渐显。「检查更新」玻璃胶囊补 `enterAnimation(3, ready = arrived)`，后续元素序号顺延到 8（描述 4、三张卡 5/6/7、页脚 8）。版本 1.18.1 / versionCode 22，构建日志 `ref/build32.log`。
 
+>   7) **1.18.2 补丁（关于页胶囊 + 检查更新页）**：`AboutScreen` 的「检查更新」Row 把 `.enterAnimation(3, ready = arrived)` 移到修饰符链**链首**——放链尾时 `graphicsLayer` 只罩住 Row 自己的文字，外层 `glassBackground` 画的胶囊底不在该图层内，所以「文字淡入了、壳提前显示」；`UpdateScreen`：(a) 撕页从自动改**手动**：新增 `peelRequested`，`LaunchedEffect(ui, peelRequested)` 只在点了海报后才 `peel.animateTo(1f)`，`OldPoster` 加 `clickable(onClick = onPeel)`；(b) `if (posterVisible)` 用 `derivedStateOf { peel.value < 1f }` 替代每帧读 `peel.value`；(c) 更新内容 / 亮点 / 按钮不再 `if (revealed)` 条件渲染，改为常驻 + 新 `Modifier.updateEnter(index, ready)`（70ms 交错、420ms 上滑淡入）；(d) 抽出 `PosterFace` + `posterColors`（aurora 与深色 `0xFF161A2E` 按 0.52 插值、alpha=1）给旧海报和「已是最新」共用，卡面不再半透；(e) 新增 `UpToDateView`（当前版本海报卡 + 「已是最新版本」+ 重新检查），`StatusView` 只剩失败态。版本 1.18.2 / versionCode 23，构建日志 `ref/build34.log`。
+
 每批交付物固定为：更新的 `README.md`、`dist/EchoMusic-Android-<版本>-{release,debug,source.zip}`，以及一句话「已验证 / 待你真机验证」。
 
 ### B1 · v1.2.0「播放体验 + 续播持久化 + 遥控器适配」 ✅ 已完成（1.4.0）
