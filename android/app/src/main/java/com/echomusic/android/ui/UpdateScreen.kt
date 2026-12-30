@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
@@ -108,10 +111,12 @@ private const val PEEL_MS = 2400
  * 「检查更新」页（1.18.0，参考 OriginOS 系统升级动画的版式与节奏，但画面全部用 Compose 原生重画）。
  *
  * 状态机：进入即检查（转圈 spinner ≥900ms）→
- * - 有新版本：旧版本海报卡从左上角被**斜向撕页/卷起**揭开（二次贝塞尔折线裁剪 + 卷边白纸带 + 投影 + 折痕），
- *   露出下面的新版本区（「发现新版本」大号版本号 / 日期 / 包大小 / chevron）→ 之后「更新内容」「亮点抢先看」
- *   与底部「下载并安装」按 70ms 交错上滑淡入；
- * - 已是最新 / 失败：状态卡 + 「重新检查」。
+ * - 有新版本：旧版本海报卡**等用户轻触**才被斜向撕开（1.18.2 起手动，不再自动撕；二次贝塞尔折线裁剪 +
+ *   卷边白纸带 + 投影 + 折痕），露出下面的新版本区（「发现新版本」大号版本号 / 日期 / 包大小 / chevron）→
+ *   松手后「更新内容」「亮点抢先看」与底部按钮按 70ms 交错上滑淡入（1.18.2 补动画，之前是突然出现）；
+ *   海报卡面改为不透明（1.18.2）；
+ * - 已是最新：一张当前版本的海报卡 + 「已是最新版本」+ 「重新检查」（1.18.2 起，替代原来的对勾状态页）；
+ * - 失败：状态卡 + 「重试」。
  */
 @Composable
 fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: () -> Unit) {
@@ -123,11 +128,16 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
     var ui by remember { mutableStateOf<UpdateUi>(UpdateUi.Checking) }
     val peel = remember { Animatable(1f) }
     var revealed by remember { mutableStateOf(false) }
+    // 1.18.2：撕页改成「手动」——不再自动撕开，等用户点旧版本海报才撕
+    var peelRequested by remember { mutableStateOf(false) }
+    // 只在「旧海报是否还该画」翻面时重组，避免 peel.value 每帧读进组合层
+    val posterVisible by remember { derivedStateOf { peel.value < 1f } }
 
     // 发起检查：至少停留 MIN_CHECKING_MS 的「检查中」，再给出结论
     LaunchedEffect(attempt) {
         ui = UpdateUi.Checking
         revealed = false
+        peelRequested = false
         val start = System.currentTimeMillis()
         val result = runCatching { repo.checkUpdate() }
             .getOrElse { UpdateCheckResult.Failed(Format.friendlyMessage(it)) }
@@ -146,12 +156,11 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
         }
     }
 
-    // 有新版本 → 播一次撕页转场；转场结束后其余内容才入场
-    LaunchedEffect(ui) {
+    // 撕页转场：用户点了旧版本海报（peelRequested）才播；转场结束后下面的内容才依次入场
+    LaunchedEffect(ui, peelRequested) {
         val cur = ui
         if (cur is UpdateUi.Available) {
-            revealed = false
-            peel.snapTo(0f)
+            if (!peelRequested) return@LaunchedEffect
             peel.animateTo(1f, tween(durationMillis = PEEL_MS, easing = PeelEasing))
             revealed = true
         } else {
@@ -162,14 +171,10 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
     GlassPage(title = "检查更新", onBack = onBack) {
         when (val cur = ui) {
             UpdateUi.Checking -> CheckingView(g)
-            is UpdateUi.UpToDate -> StatusView(
+            is UpdateUi.UpToDate -> UpToDateView(
                 g = g,
-                ok = true,
-                title = "已是最新版本",
-                subtitle = "当前版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）" +
-                    if (cur.latest > 0) " · 远端版本 ${cur.latest}" else "",
-                actionLabel = "重新检查",
-                onAction = { attempt++ },
+                latest = cur.latest,
+                onRecheck = { attempt++ },
             )
             is UpdateUi.Failed -> StatusView(
                 g = g,
@@ -183,7 +188,9 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
                 g = g,
                 info = cur.info,
                 peel = peel,
+                posterVisible = posterVisible,
                 revealed = revealed,
+                onPeel = { if (!peelRequested) peelRequested = true },
                 onDownload = {
                     if (cur.info.apkUrl.isBlank()) {
                         playback.notify("更新源未提供下载地址")
@@ -353,7 +360,9 @@ private fun AvailableView(
     g: GlassColors,
     info: UpdateInfo,
     peel: Animatable<Float, AnimationVector1D>,
+    posterVisible: Boolean,
     revealed: Boolean,
+    onPeel: () -> Unit,
     onDownload: () -> Unit,
     onCopyLink: () -> Unit,
     onLater: () -> Unit,
@@ -374,44 +383,59 @@ private fun AvailableView(
             ) {
                 Spacer(Modifier.height(10.dp))
                 HeroBlock(g = g, info = info, width = cardW, height = cardH)
-                if (revealed) {
+                // 1.18.2：下面的内容不再用 if (revealed) 直接「啪」地出现——
+                // 全部常驻组合，撕完页后按 70ms 交错上滑淡入（未撕开时 alpha = 0）
+                Spacer(Modifier.height(16.dp))
+                NotesCard(g = g, info = info, modifier = Modifier.updateEnter(0, ready = revealed))
+                if (info.highlights.size >= 1) {
                     Spacer(Modifier.height(16.dp))
-                    NotesCard(g = g, info = info)
-                    if (info.highlights.size >= 1) {
-                        Spacer(Modifier.height(16.dp))
-                        HighlightsRow(g = g, highlights = info.highlights)
-                    }
-                    Spacer(Modifier.height(22.dp))
-                    PillButton(
+                    HighlightsRow(
                         g = g,
-                        text = "下载并安装",
-                        filled = true,
-                        onClick = onDownload,
-                        modifier = Modifier.fillMaxWidth(),
+                        highlights = info.highlights,
+                        modifier = Modifier.updateEnter(1, ready = revealed),
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        PillButton(g = g, text = "复制下载链接", filled = false, onClick = onCopyLink)
-                        Spacer(Modifier.width(10.dp))
-                        PillButton(g = g, text = "稍后再说", filled = false, onClick = onLater)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    PillButton(g = g, text = "重新检查", filled = false, onClick = onRecheck)
                 }
+                Spacer(Modifier.height(22.dp))
+                PillButton(
+                    g = g,
+                    text = "下载并安装",
+                    filled = true,
+                    onClick = onDownload,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .updateEnter(2, ready = revealed),
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .updateEnter(3, ready = revealed),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PillButton(g = g, text = "复制下载链接", filled = false, onClick = onCopyLink)
+                    Spacer(Modifier.width(10.dp))
+                    PillButton(g = g, text = "稍后再说", filled = false, onClick = onLater)
+                }
+                Spacer(Modifier.height(4.dp))
+                PillButton(
+                    g = g,
+                    text = "重新检查",
+                    filled = false,
+                    onClick = onRecheck,
+                    modifier = Modifier.updateEnter(4, ready = revealed),
+                )
                 Spacer(Modifier.height(28.dp))
             }
 
-            // 旧版本海报（撕掉的那张）：只在 peel < 1 时绘制
-            if (peel.value < 1f) {
+            // 旧版本海报（等着被撕掉的那张）：只在 peel < 1 时画，点它才撕
+            if (posterVisible) {
                 OldPoster(
                     g = g,
                     peel = peel,
                     width = cardW,
                     height = cardH,
+                    onPeel = onPeel,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 10.dp),
@@ -512,6 +536,7 @@ private fun OldPoster(
     peel: Animatable<Float, AnimationVector1D>,
     width: Dp,
     height: Dp,
+    onPeel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(26.dp)
@@ -520,6 +545,8 @@ private fun OldPoster(
             .width(width)
             .height(height)
             .clip(shape)
+            // 1.18.2：点海报才撕（之前是自动撕）
+            .clickable(onClick = onPeel)
             .drawWithContent {
                 val p = peel.value
                 if (p <= 0f) {
@@ -599,89 +626,188 @@ private fun OldPoster(
                 }
             },
     ) {
-        // 旧版本海报：主题色渐变 + 柔光斑 + 「EchoMusic / 当前版本 x.y.z」
-        Box(modifier = Modifier.fillMaxSize()) {
+        PosterFace(
+            g = g,
+            versionName = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+            hint = "轻触撕开，看看新版",
+            width = width,
+        )
+    }
+}
+
+/**
+ * 海报正面（旧版本卡与「已是最新」卡共用）：**不透明的**主题色深渐变 + 柔光斑 +
+ * 「EchoMusic / 弧线 / 当前版本 x.y.z / versionCode / 底部提示胶囊」。
+ *
+ * 1.18.2 起渐变色改为不透明：之前用 `aurora.copy(alpha = 0.85/0.80/0.78)` 叠在玻璃上，
+ * 卡面是半透的，下面的新版本卡会透出来。
+ */
+@Composable
+private fun PosterFace(
+    g: GlassColors,
+    versionName: String,
+    versionCode: Int,
+    hint: String,
+    width: Dp,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.linearGradient(posterColors(g))),
+        )
+        Box(
+            modifier = Modifier
+                .size(width * 0.9f)
+                .align(Alignment.TopEnd)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0f)),
+                    ),
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 22.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.weight(0.32f))
+            Text(
+                text = "EchoMusic",
+                style = TextStyle(
+                    fontSize = 38.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    letterSpacing = 0.4.sp,
+                ),
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(8.dp))
+            // 一道白色小弧线（呼应参考海报上 logo 下的签名弧线）
+            Canvas(modifier = Modifier.size(width = 92.dp, height = 16.dp)) {
+                val path = Path().apply {
+                    moveTo(4f, 3f)
+                    quadraticTo(size.width * 0.5f, size.height * 1.25f, size.width - 4f, 3f)
+                }
+                drawPath(path, Color.White.copy(alpha = 0.92f), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "当前版本 $versionName",
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.94f)),
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "versionCode $versionCode",
+                style = TextStyle(fontSize = 11.sp, color = Color.White.copy(alpha = 0.80f)),
+            )
+            Spacer(Modifier.height(12.dp))
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                g.aurora[0].copy(alpha = 0.85f),
-                                g.aurora[1].copy(alpha = 0.80f),
-                                g.aurora[2].copy(alpha = 0.78f),
-                            ),
-                        ),
-                    ),
-            )
-            Box(
-                modifier = Modifier
-                    .size(width * 0.9f)
-                    .align(Alignment.TopEnd)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0f)),
-                        ),
-                    ),
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 22.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .height(30.dp)
+                    .glassBackground(RoundedCornerShape(50), light = true, elevation = 3.dp)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Spacer(Modifier.weight(0.32f))
                 Text(
-                    text = "EchoMusic",
-                    style = TextStyle(
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        letterSpacing = 0.4.sp,
-                    ),
-                    maxLines = 1,
+                    text = hint,
+                    style = TextStyle(fontSize = 10.sp, color = Color.White.copy(alpha = 0.94f)),
                 )
-                Spacer(Modifier.height(8.dp))
-                // 一道白色小弧线（呼应参考海报上 logo 下的签名弧线）
-                Canvas(modifier = Modifier.size(width = 92.dp, height = 16.dp)) {
-                    val path = Path().apply {
-                        moveTo(4f, 3f)
-                        quadraticTo(size.width * 0.5f, size.height * 1.25f, size.width - 4f, 3f)
-                    }
-                    drawPath(path, Color.White.copy(alpha = 0.92f), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-                }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "当前版本 ${BuildConfig.VERSION_NAME}",
-                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.94f)),
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "versionCode ${BuildConfig.VERSION_CODE}",
-                    style = TextStyle(fontSize = 11.sp, color = Color.White.copy(alpha = 0.78f)),
-                )
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    modifier = Modifier
-                        .height(30.dp)
-                        .glassBackground(RoundedCornerShape(50), light = true, elevation = 3.dp)
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "轻触撕开，看看新版",
-                        style = TextStyle(fontSize = 10.sp, color = Color.White.copy(alpha = 0.92f)),
-                    )
-                }
             }
         }
     }
 }
 
+/** 海报底色：主题色柔光斑（aurora）压暗成不透明的深色渐变，保证白字可读、卡面不透。 */
+private fun posterColors(g: GlassColors): List<Color> {
+    val deep = Color(0xFF161A2E)
+    return g.aurora.map { lerp(it, deep, 0.52f).copy(alpha = 1f) }
+}
+
+/** 「已是最新」页：一张当前版本的海报卡 + 说明 + 重新检查（1.18.2，替代原来的对勾状态页）。 */
+@Composable
+private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit) {
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { ready = true }
+    val scroll = rememberScrollState()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val cardW = minOf(304.dp, maxWidth - 48.dp)
+        val cardH = cardW * 1.414f
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .updateEnter(0, ready = ready)
+                    .width(cardW)
+                    .height(cardH)
+                    .clip(RoundedCornerShape(26.dp)),
+            ) {
+                PosterFace(
+                    g = g,
+                    versionName = BuildConfig.VERSION_NAME,
+                    versionCode = BuildConfig.VERSION_CODE,
+                    hint = "已是最新版本",
+                    width = cardW,
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "已是最新版本",
+                style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = g.ink),
+                modifier = Modifier.updateEnter(1, ready = ready),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "当前版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）" +
+                    if (latest > 0) " · 远端 versionCode $latest" else "",
+                style = TextStyle(fontSize = 12.sp, lineHeight = 18.sp, color = g.inkSecondary),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.updateEnter(2, ready = ready),
+            )
+            Spacer(Modifier.height(20.dp))
+            PillButton(
+                g = g,
+                text = "重新检查",
+                filled = true,
+                onClick = onRecheck,
+                modifier = Modifier.updateEnter(3, ready = ready),
+            )
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+/**
+ * 更新页的入场动画（1.18.2）：第 [index] 个元素延迟 `index * 70ms` 后淡入 + 上滑；
+ * 只改 `graphicsLayer` 的 alpha / translationY。[ready] 为 false 时保持 alpha 0（还没撕开）。
+ */
+@Composable
+private fun Modifier.updateEnter(index: Int, ready: Boolean, distanceDp: Int = 20): Modifier {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(index, ready) {
+        if (!ready) return@LaunchedEffect
+        delay(index * 70L)
+        progress.animateTo(1f, tween(durationMillis = 420, easing = PeelEasing))
+    }
+    return graphicsLayer {
+        val p = progress.value
+        alpha = p
+        translationY = (1f - p) * distanceDp.dp.toPx()
+    }
+}
+
 /** 更新内容：把 notes 按行拆成要点；没有说明时给出占位文案。 */
 @Composable
-private fun NotesCard(g: GlassColors, info: UpdateInfo) {
-    GlassPanel(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), elevation = 8.dp) {
+private fun NotesCard(g: GlassColors, info: UpdateInfo, modifier: Modifier = Modifier) {
+    GlassPanel(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), elevation = 8.dp) {
         Text(
             text = "更新内容",
             style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = g.ink),
@@ -718,8 +844,8 @@ private fun NotesCard(g: GlassColors, info: UpdateInfo) {
 
 /** 亮点抢先看：把更新说明的前两条做成两张横向预览卡。 */
 @Composable
-private fun HighlightsRow(g: GlassColors, highlights: List<String>) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+private fun HighlightsRow(g: GlassColors, highlights: List<String>, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = "亮点抢先看",
             style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = g.ink),
