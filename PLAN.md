@@ -145,6 +145,8 @@
 
 >   7) **1.18.2 补丁（关于页胶囊 + 检查更新页）**：`AboutScreen` 的「检查更新」Row 把 `.enterAnimation(3, ready = arrived)` 移到修饰符链**链首**——放链尾时 `graphicsLayer` 只罩住 Row 自己的文字，外层 `glassBackground` 画的胶囊底不在该图层内，所以「文字淡入了、壳提前显示」；`UpdateScreen`：(a) 撕页从自动改**手动**：新增 `peelRequested`，`LaunchedEffect(ui, peelRequested)` 只在点了海报后才 `peel.animateTo(1f)`，`OldPoster` 加 `clickable(onClick = onPeel)`；(b) `if (posterVisible)` 用 `derivedStateOf { peel.value < 1f }` 替代每帧读 `peel.value`；(c) 更新内容 / 亮点 / 按钮不再 `if (revealed)` 条件渲染，改为常驻 + 新 `Modifier.updateEnter(index, ready)`（70ms 交错、420ms 上滑淡入）；(d) 抽出 `PosterFace` + `posterColors`（aurora 与深色 `0xFF161A2E` 按 0.52 插值、alpha=1）给旧海报和「已是最新」共用，卡面不再半透；(e) 新增 `UpToDateView`（当前版本海报卡 + 「已是最新版本」+ 重新检查），`StatusView` 只剩失败态。版本 1.18.2 / versionCode 23，构建日志 `ref/build34.log`。
 
+>   8) **1.18.3（我的页背景条 + 检查更新页卡片美化）**：`MineScreen.kt` 新增 `COVER_HEIGHT = 136.dp`（原 90dp），`ProfileCover` 改用它、`ContentScale.Crop` 加 `alignment = TopCenter`、暗角改成四段（顶部轻/中部透明/下部重），悬挂头像 `padding(top = 100.dp)`（= COVER_HEIGHT − 36dp）；`UpdateScreen.kt` 视觉重排：新增 `ctaColors()`（aurora 压暗 0.38–0.44）供渐变主按钮 / NEW 徽标 / 版本号渐变字 / 序号 / 对勾徽标共用；`HeroBlock` 加两团主题色柔光、NEW 徽标、渐变版本号、把三行元信息改成三枚磨砂小标签、箭头圆钮加细边；`PosterFace` 加同心圆环 + 左上斜向高光（Canvas）；`NotesCard` 加圆形图标 + 「N 项更新」胶囊 + 序号 + `HorizontalDivider` 分隔线；`HighlightsRow` 抽出 `HighlightCard`（大号水印序号 + 角上柔光 + 底部渐变短线，高 122dp）并为标题加竖条；`PillButton` 的 filled 版改成深渐变 + 1dp 白高光边（去掉 `luminance()` 判断）；`UpToDateView` 的标题加圆形对勾徽标。版本 1.18.3 / versionCode 24，构建日志 `ref/build36.log`。
+
 每批交付物固定为：更新的 `README.md`、`dist/EchoMusic-Android-<版本>-{release,debug,source.zip}`，以及一句话「已验证 / 待你真机验证」。
 
 ### B1 · v1.2.0「播放体验 + 续播持久化 + 遥控器适配」 ✅ 已完成（1.4.0）
