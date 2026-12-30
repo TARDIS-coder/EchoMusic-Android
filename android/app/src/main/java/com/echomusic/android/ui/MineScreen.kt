@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -258,10 +258,10 @@ private fun ProfileCard(
                 }
             }
         }
-        // 悬挂头像：压在背景条与下半部分的交界处
+        // 悬挂头像：压在背景条与下半部分的交界处（背景条 136dp 高，头像顶在 100dp）
         Box(
             modifier = Modifier
-                .padding(start = 18.dp, top = 54.dp)
+                .padding(start = 18.dp, top = 100.dp)
                 .size(72.dp)
                 .glassBackground(CircleShape, strong = true, elevation = 10.dp)
                 .border(width = 1.5.dp, color = g.ink.copy(alpha = 0.8f), shape = CircleShape),
@@ -287,9 +287,14 @@ private fun ProfileCard(
 
 /**
  * 资料卡上半部分（背景条）：
- * 登录且拿到了酷狗账号背景图 → 铺满 90dp 高并叠一层底部暗角，保证悬挂头像与昵称可读；
+ * 登录且拿到了酷狗账号背景图 → 铺满 [COVER_HEIGHT] 高并叠一层底部暗角，保证悬挂头像与昵称可读；
  * 没图（未登录 / 接口没返回）→ 主题色渐变 + 提示文案。
+ *
+ * 1.18.3：背景条由 90dp 加高到 136dp，酷狗背景图能多露出近一半（原来是 90dp 的扁条，
+ * `ContentScale.Crop` 下只剩中间一条），悬挂头像的位置随之从 54dp 下移到 100dp。
  */
+private val COVER_HEIGHT = 136.dp
+
 @Composable
 private fun ProfileCover(session: SessionInfo) {
     val g = LocalGlassColors.current
@@ -297,7 +302,7 @@ private fun ProfileCover(session: SessionInfo) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(90.dp)
+            .height(COVER_HEIGHT)
             .background(
                 Brush.linearGradient(
                     listOf(
@@ -314,6 +319,7 @@ private fun ProfileCover(session: SessionInfo) {
                 model = session.background,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
                 modifier = Modifier.matchParentSize(),
             )
             Box(
@@ -322,9 +328,10 @@ private fun ProfileCover(session: SessionInfo) {
                     .background(
                         Brush.verticalGradient(
                             listOf(
+                                Color.Black.copy(alpha = 0.06f),
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.18f),
-                                Color.Black.copy(alpha = 0.42f),
+                                Color.Black.copy(alpha = 0.16f),
+                                Color.Black.copy(alpha = 0.46f),
                             ),
                         ),
                     ),
