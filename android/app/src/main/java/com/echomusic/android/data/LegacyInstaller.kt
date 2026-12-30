@@ -7,6 +7,7 @@ import com.echomusic.android.core.AppTimeline
 import com.echomusic.android.core.Format
 import com.echomusic.android.core.TimelineEntry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -75,6 +76,8 @@ object LegacyInstaller {
     private val main = Handler(Looper.getMainLooper())
     private var job: Job? = null
     private var call: Call? = null
+    @Volatile
+    private var partFile: File? = null
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -106,7 +109,8 @@ object LegacyInstaller {
             return
         }
         val ctx = context.applicationContext
-        job = scope.launch {
+        val newJob = scope.launch(start = CoroutineStart.LAZY) {
+            val myJob = currentCoroutineContext()[Job]
             try {
                 if (!ApkInstaller.canInstall(ctx)) {
                     _state.value = LegacyInstallState.Failed(
@@ -123,13 +127,17 @@ object LegacyInstaller {
                     val raw = rawFile(ctx, entry)
                     val part = File(raw.parentFile, raw.name + ".part")
                     runCatching { part.delete() }
+                    partFile = part
                     download(ctx, entry, url, part)
+                    if (partFile === part) partFile = null
                     if (raw.exists()) runCatching { raw.delete() }
                     if (!part.renameTo(raw)) {
                         part.copyTo(raw, overwrite = true)
                         runCatching { part.delete() }
                     }
-                    _state.value = LegacyInstallState.Preparing(entry.versionCode, entry.versionName)
+                    if (job === myJob) {
+                        _state.value = LegacyInstallState.Preparing(entry.versionCode, entry.versionName)
+                    }
                     val keyStoreBytes = ctx.assets.open(KEY_STORE_ASSET).use { it.readBytes() }
                     ApkRepackager.repackage(
                         src = raw,
@@ -144,6 +152,8 @@ object LegacyInstaller {
                     )
                     runCatching { raw.delete() }
                 }
+                if (job !== myJob) throw CancellationException("已取消")
+                job = null
                 _state.value = LegacyInstallState.Ready(
                     versionCode = entry.versionCode,
                     versionName = entry.versionName,
@@ -152,21 +162,33 @@ object LegacyInstaller {
                 )
                 main.post { ApkInstaller.install(ctx, patched) }
             } catch (e: CancellationException) {
+                if (job === myJob) {
+                    job = null
+                    _state.value = LegacyInstallState.Idle
+                }
                 throw e
             } catch (e: Exception) {
-                _state.value = LegacyInstallState.Failed(
-                    entry.versionCode, entry.versionName, errorText(e),
-                )
+                if (job === myJob) {
+                    job = null
+                    _state.value = LegacyInstallState.Failed(
+                        entry.versionCode, entry.versionName, errorText(e),
+                    )
+                }
             }
         }
+        job = newJob
+        newJob.start()
     }
 
     /** 取消正在进行的下载 / 重打包。 */
     fun cancel() {
-        call?.cancel()
-        call = null
-        job?.cancel()
+        val j = job
         job = null
+        runCatching { call?.cancel() }
+        call = null
+        j?.cancel()
+        partFile?.let { p -> runCatching { p.delete() } }
+        partFile = null
         _state.value = LegacyInstallState.Idle
     }
 
@@ -186,12 +208,14 @@ object LegacyInstaller {
         part: File,
     ) {
         val ctx = context
+        var myCall: Call? = null
         try {
             val request = Request.Builder()
                 .url(url)
                 .header("User-Agent", "Frostune-Legacy")
                 .build()
             val c = http.newCall(request)
+            myCall = c
             call = c
             c.execute().use { resp ->
                 if (!resp.isSuccessful) throw IOException("下载失败（HTTP ${resp.code}）")
@@ -207,7 +231,7 @@ object LegacyInstaller {
                             if (n < 0) break
                             out.write(buf, 0, n)
                             downloaded += n
-                            _state.value = LegacyInstallState.Downloading(
+                            if (job === currentCoroutineContext()[Job]) _state.value = LegacyInstallState.Downloading(
                                 versionCode = entry.versionCode,
                                 versionName = entry.versionName,
                                 downloaded = downloaded,
@@ -219,13 +243,13 @@ object LegacyInstaller {
                 if (part.length() <= 0L) throw IOException("下载失败：文件为空")
             }
         } catch (e: CancellationException) {
-            runCatching { part.delete() }
+            if (job === currentCoroutineContext()[Job]) runCatching { part.delete() }
             throw e
         } catch (e: Exception) {
-            runCatching { part.delete() }
+            if (job === currentCoroutineContext()[Job]) runCatching { part.delete() }
             throw e
         } finally {
-            call = null
+            if (call === myCall) call = null
         }
     }
 

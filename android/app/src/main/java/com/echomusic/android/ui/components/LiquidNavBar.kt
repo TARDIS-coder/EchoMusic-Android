@@ -212,7 +212,8 @@ fun LiquidNavBar(
                     highlight = if (ultra) null else ({ Highlight(alpha = if (dark) 0.45f else 0.85f) }),
                     shadow = null,
                     onDrawSurface = if (ultra) null else ({ drawRect(barTint) }),
-                ),
+                )
+                .snowCap(barShape, seed = 11, intensity = 0.95f),
         )
 
         // 2) 按压高亮（对应 InteractiveHighlight）：整条加一层 6% 的 Plus 白 + 胶囊中心处一团径向柔光
@@ -296,7 +297,8 @@ fun LiquidNavBar(
                         )
                         drawRect(Color.Black.copy(alpha = 0.03f * p))
                     },
-                ),
+                )
+                .snowCap(barShape, seed = 23, intensity = 0.68f),
         )
 
         // 4) tab 内容：图标 + 文字（选中主题色 / 未选中墨色）；按压时整体放大到 1.2 倍。

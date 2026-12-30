@@ -137,13 +137,23 @@ private val EchoTypography = Typography(
 fun EchoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     color: ThemeColor = ThemeColor.FROST,
+    winter: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    // 玻璃令牌跟随明暗与主题色：极光用设计稿色板，其它配色由种子色派生出渐变与柔光斑
-    val glass = remember(color, darkTheme) { GlassTokens.forTheme(color.glassSeed, darkTheme) }
-    CompositionLocalProvider(LocalGlassColors provides glass) {
+    // 玻璃令牌跟随明暗与主题色：极光用设计稿色板，其它配色由种子色派生出渐变与柔光斑。
+    // 冬日主题是一套独立的冰雪配色，忽略主题色（color）与深色模式。
+    val glass = remember(color, darkTheme, winter) {
+        if (winter) WinterTheme.glass() else GlassTokens.forTheme(color.glassSeed, darkTheme)
+    }
+    val scheme = remember(color, darkTheme, winter) {
+        if (winter) WinterTheme.scheme() else schemeFor(color, darkTheme)
+    }
+    CompositionLocalProvider(
+        LocalGlassColors provides glass,
+        LocalWinter provides winter,
+    ) {
         MaterialTheme(
-            colorScheme = schemeFor(color, darkTheme),
+            colorScheme = scheme,
             typography = EchoTypography,
             content = content,
         )

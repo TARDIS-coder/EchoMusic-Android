@@ -9,6 +9,8 @@ import androidx.core.content.FileProvider
 import com.echomusic.android.core.Format
 import com.echomusic.android.core.UpdateProgress
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,6 +60,10 @@ object ApkDownloader {
     val state: StateFlow<ApkDownloadState> = _state.asStateFlow()
 
     private var job: Job? = null
+    @Volatile
+    private var call: Call? = null
+    @Volatile
+    private var partialFile: File? = null
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -92,13 +98,12 @@ object ApkDownloader {
         runCatching { file.delete() }
         val partial = File(file.parentFile, "${file.name}.download")
         runCatching { partial.delete() }
+        partialFile = partial
         _state.value = ApkDownloadState.Running(0L, expectedBytes.coerceAtLeast(0L))
 
-        job = scope.launch {
-            var call: Call? = null
-            val completion = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
-                if (cause is CancellationException) runCatching { call?.cancel() }
-            }
+        val newJob = scope.launch(start = CoroutineStart.LAZY) {
+            val myJob = currentCoroutineContext()[Job]
+            var myCall: Call? = null
             try {
                 val request = Request.Builder()
                     .url(url)
@@ -107,6 +112,7 @@ object ApkDownloader {
                     .get()
                     .build()
                 val c = http.newCall(request)
+                myCall = c
                 call = c
                 c.execute().use { resp ->
                     if (!resp.isSuccessful) throw IOException("下载失败（HTTP ${resp.code}）")
@@ -117,16 +123,25 @@ object ApkDownloader {
                             val buf = ByteArray(64 * 1024)
                             var done = 0L
                             while (true) {
+                                // 取消后立刻退出循环（call.cancel() 让阻塞的 read 抛异常，这里再兜一层）
+                                currentCoroutineContext().ensureActive()
                                 val n = input.read(buf)
                                 if (n < 0) break
+                                currentCoroutineContext().ensureActive()
                                 out.write(buf, 0, n)
                                 done += n
-                                _state.value = ApkDownloadState.Running(done, total.coerceAtLeast(0L))
+                                // 只有仍是当前这次下载才更新进度，避免取消后又被写回「下载中」
+                                if (job === myJob) {
+                                    _state.value = ApkDownloadState.Running(done, total.coerceAtLeast(0L))
+                                } else {
+                                    throw CancellationException("下载已取消")
+                                }
                             }
                             out.flush()
                         }
                     }
                 }
+                currentCoroutineContext().ensureActive()
                 if (expectedBytes > 0L && partial.length() != expectedBytes) {
                     throw IOException("安装包不完整（${partial.length()} / $expectedBytes 字节）")
                 }
@@ -136,23 +151,44 @@ object ApkDownloader {
                     partial.copyTo(file, overwrite = true)
                     runCatching { partial.delete() }
                 }
-                _state.value = ApkDownloadState.Done(file.absolutePath, file.name, file.length())
+                if (job === myJob) {
+                    if (partialFile === partial) partialFile = null
+                    job = null
+                    _state.value = ApkDownloadState.Done(file.absolutePath, file.name, file.length())
+                }
             } catch (e: CancellationException) {
-                runCatching { partial.delete() }
+                // 用户取消：状态已在 cancel() 里归位，临时文件也由 cancel() 清掉（别覆盖成失败）
+                if (job === myJob) {
+                    runCatching { partial.delete() }
+                    if (partialFile === partial) partialFile = null
+                    job = null
+                    _state.value = ApkDownloadState.Idle
+                }
                 throw e
             } catch (e: Exception) {
-                runCatching { partial.delete() }
-                _state.value = ApkDownloadState.Failed(downloadError(e))
+                if (job === myJob) {
+                    runCatching { partial.delete() }
+                    if (partialFile === partial) partialFile = null
+                    job = null
+                    _state.value = ApkDownloadState.Failed(downloadError(e))
+                }
             } finally {
-                completion?.dispose()
+                if (call === myCall) call = null
             }
         }
+        job = newJob
+        newJob.start()
     }
 
-    /** 取消下载（回到 Idle，临时文件删除）。 */
+    /** 取消下载：立刻取消网络请求、删除临时文件，状态回到 Idle。 */
     fun cancel() {
-        job?.cancel()
+        val j = job
         job = null
+        runCatching { call?.cancel() }
+        call = null
+        j?.cancel()
+        partialFile?.let { p -> runCatching { p.delete() } }
+        partialFile = null
         _state.value = ApkDownloadState.Idle
     }
 

@@ -24,6 +24,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.echomusic.android.ui.theme.GlassWindow
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalWinter
 import com.echomusic.android.ui.theme.glassBackground
 
 /**
@@ -69,7 +70,15 @@ fun GlassDialog(
                                 MaterialTheme.typography.headlineSmall.copy(
                                     color = g.ink,
                                 ),
-                            ) { title() }
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (LocalWinter.current) {
+                                        WinterMark(size = 17.dp, strokeWidth = 1.4.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                    }
+                                    title()
+                                }
+                            }
                         }
                     }
                     if (text != null) {

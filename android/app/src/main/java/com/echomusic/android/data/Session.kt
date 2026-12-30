@@ -30,7 +30,10 @@ data class SessionInfo(
 enum class ThemeMode(val label: String) {
     SYSTEM("跟随系统"),
     LIGHT("浅色"),
-    DARK("深色");
+    DARK("深色"),
+
+    /** 冬日主题：独立的冰雪配色（亮色冰蓝 + 飘雪 + 冰霜玻璃），不受主题色影响。 */
+    WINTER("冬日");
 
     companion object {
         fun fromName(name: String?): ThemeMode = entries.firstOrNull { it.name == name } ?: SYSTEM

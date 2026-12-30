@@ -62,7 +62,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -93,10 +95,12 @@ import com.echomusic.android.data.ApkInstaller
 import com.echomusic.android.data.MusicRepository
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.WinterMark
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.GlassColors
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalWinter
 import com.echomusic.android.ui.theme.glassBackground
 import android.content.Context
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -936,11 +940,13 @@ private fun OldPoster(
 }
 
 /**
- * 海报正面（旧版本卡与「已是最新」卡共用）：**不透明的**主题色深渐变 + 柔光斑 +
- * 「Frostune / 弧线 / 当前版本 x.y.z / versionCode / 底部提示胶囊」。
+ * 版本卡片（旧版本海报与「已是最新」卡共用）。
  *
- * 1.18.2 起渐变色改为不透明：之前用 `aurora.copy(alpha = 0.85/0.80/0.78)` 叠在玻璃上，
- * 卡面是半透的，下面的新版本卡会透出来。
+ * 2.0.4 之后重新设计为「版本档案卡」：深色主题色渐变底 + 三团柔光 + 同心细环 +
+ * 斜向高光 + 星芒点缀；左上品牌字标、右上「当前版本」玻璃小标、中间超大版本号 + 签名弧线、
+ * 底部 versionCode 与提示胶囊。冬日主题下自动换成独立的 [WinterPosterFace]（雪夜冰湖 + 落雪 + 雪丘）。
+ *
+ * 卡面仍是不透明的（1.18.2 起）：海报撕页时不会透出下方的新版本区。
  */
 @Composable
 private fun PosterFace(
@@ -950,92 +956,216 @@ private fun PosterFace(
     hint: String,
     width: Dp,
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.linearGradient(posterColors(g))),
-        )
-        Box(
-            modifier = Modifier
-                .size(width * 0.9f)
-                .align(Alignment.TopEnd)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0f)),
-                    ),
-                ),
-        )
-        // 1.18.3 装饰：右上同心圆环 + 左上斜向高光（Canvas 里按尺寸算，卡面更有层次）
+    if (LocalWinter.current) {
+        WinterPosterFace(versionName = versionName, versionCode = versionCode, hint = hint, width = width)
+    } else {
+        VersionCardFace(g = g, versionName = versionName, versionCode = versionCode, hint = hint, width = width)
+    }
+}
+
+/** 通用主题下的版本档案卡（主题色深渐变 + 柔光 + 版本号大字）。 */
+@Composable
+private fun VersionCardFace(
+    g: GlassColors,
+    versionName: String,
+    versionCode: Int,
+    hint: String,
+    width: Dp,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.linearGradient(posterColors(g))),
+    ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val cx = size.width * 1.02f
-            val cy = size.height * 0.26f
+            val w = size.width
+            val h = size.height
+            val px = 1.dp.toPx()
+            // 右上 / 左下两团主题色柔光（不透明底上的色彩层次）
             drawCircle(
-                color = Color.White.copy(alpha = 0.10f),
-                radius = size.width * 0.46f,
-                center = Offset(cx, cy),
-                style = Stroke(width = size.width * 0.075f),
+                brush = Brush.radialGradient(
+                    colors = listOf(g.aurora[1].copy(alpha = 0.82f), Color.Transparent),
+                    center = Offset(w * 0.88f, h * 0.14f),
+                    radius = w * 0.80f,
+                ),
+                radius = w * 0.80f,
+                center = Offset(w * 0.88f, h * 0.14f),
             )
             drawCircle(
-                color = Color.White.copy(alpha = 0.06f),
-                radius = size.width * 0.68f,
-                center = Offset(cx, cy),
-                style = Stroke(width = size.width * 0.045f),
+                brush = Brush.radialGradient(
+                    colors = listOf(g.aurora[2].copy(alpha = 0.52f), Color.Transparent),
+                    center = Offset(w * 0.06f, h * 0.92f),
+                    radius = w * 0.74f,
+                ),
+                radius = w * 0.74f,
+                center = Offset(w * 0.06f, h * 0.92f),
             )
+            // 右上同心细环
+            val cx = w * 1.02f
+            val cy = h * 0.2f
+            listOf(
+                Triple(0.42f, 0.16f, 0.011f),
+                Triple(0.60f, 0.10f, 0.008f),
+                Triple(0.80f, 0.06f, 0.006f),
+            ).forEach { (r, alpha, stroke) ->
+                drawCircle(
+                    color = Color.White.copy(alpha = alpha),
+                    radius = w * r,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = w * stroke),
+                )
+            }
+            // 斜向高光
             val sheen = Path().apply {
                 moveTo(0f, 0f)
-                lineTo(size.width * 0.82f, 0f)
-                lineTo(0f, size.height * 0.58f)
+                lineTo(w * 0.74f, 0f)
+                lineTo(0f, h * 0.5f)
                 close()
             }
             drawPath(
                 path = sheen,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0f)),
+                    colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
                     start = Offset.Zero,
-                    end = Offset(size.width * 0.62f, size.height * 0.48f),
+                    end = Offset(w * 0.62f, h * 0.42f),
                 ),
             )
+            // 底部地平线弧
+            val horizon = Path().apply {
+                moveTo(-2f, h * 0.76f)
+                quadraticTo(w * 0.5f, h * 0.70f, w + 2f, h * 0.78f)
+            }
+            drawPath(horizon, Color.White.copy(alpha = 0.12f), style = Stroke(width = 1.2f * px))
+            // 星芒点缀
+            listOf(
+                Offset(w * 0.16f, h * 0.30f) to 0.9f,
+                Offset(w * 0.84f, h * 0.44f) to 0.7f,
+                Offset(w * 0.28f, h * 0.62f) to 0.55f,
+                Offset(w * 0.70f, h * 0.10f) to 0.6f,
+                Offset(w * 0.12f, h * 0.48f) to 0.45f,
+            ).forEach { (c, k) ->
+                drawSparkle(Color.White.copy(alpha = 0.55f * k + 0.15f), c, 5.5f * px * k + 2.5f * px)
+            }
         }
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 22.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(horizontal = 22.dp, vertical = 20.dp),
         ) {
-            Spacer(Modifier.weight(0.32f))
-            Text(
-                text = "Frostune",
-                style = TextStyle(
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    letterSpacing = 0.4.sp,
-                ),
-                maxLines = 1,
-            )
-            Spacer(Modifier.height(8.dp))
-            // 一道白色小弧线（呼应参考海报上 logo 下的签名弧线）
-            Canvas(modifier = Modifier.size(width = 92.dp, height = 16.dp)) {
-                val path = Path().apply {
-                    moveTo(4f, 3f)
-                    quadraticTo(size.width * 0.5f, size.height * 1.25f, size.width - 4f, 3f)
+            // 左上品牌
+            Row(
+                modifier = Modifier.align(Alignment.TopStart),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.92f)),
+                )
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text(
+                        text = "Frostune",
+                        style = TextStyle(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            letterSpacing = 1.2.sp,
+                        ),
+                    )
+                    Text(
+                        text = "VERSION CARD",
+                        style = TextStyle(
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.55f),
+                            letterSpacing = 1.8.sp,
+                        ),
+                    )
                 }
-                drawPath(path, Color.White.copy(alpha = 0.92f), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             }
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "当前版本 $versionName",
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.94f)),
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "versionCode $versionCode",
-                style = TextStyle(fontSize = 11.sp, color = Color.White.copy(alpha = 0.80f)),
-            )
-            Spacer(Modifier.height(12.dp))
+            // 右上「当前版本」玻璃小标
             Box(
                 modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .height(26.dp)
+                    .glassBackground(RoundedCornerShape(50), light = true, elevation = 2.dp)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "当前版本",
+                    style = TextStyle(
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.95f),
+                        letterSpacing = 0.6.sp,
+                    ),
+                )
+            }
+            // 中间：超大版本号 + 签名弧线 + versionCode
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "CURRENT BUILD",
+                    style = TextStyle(
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.55f),
+                        letterSpacing = 2.6.sp,
+                    ),
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "v",
+                        style = TextStyle(
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White.copy(alpha = 0.72f),
+                        ),
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                    Spacer(Modifier.width(1.dp))
+                    Text(
+                        text = versionName,
+                        style = TextStyle(
+                            // 正式版号（如 2.0.4）用大字，带后缀的调试版自动缩小避免溢出
+                            fontSize = (54 - (versionName.length - 5).coerceAtLeast(0) * 6).coerceAtLeast(26).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            letterSpacing = (-0.8).sp,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                // 签名弧线
+                Canvas(modifier = Modifier.size(width = 76.dp, height = 13.dp)) {
+                    val path = Path().apply {
+                        moveTo(3f, 2f)
+                        quadraticTo(size.width * 0.5f, size.height * 1.3f, size.width - 3f, 2f)
+                    }
+                    drawPath(path, Color.White.copy(alpha = 0.9f), style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round))
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "versionCode $versionCode",
+                    style = TextStyle(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.76f),
+                        letterSpacing = 0.4.sp,
+                    ),
+                )
+            }
+            // 底部提示胶囊
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .height(30.dp)
                     .glassBackground(RoundedCornerShape(50), light = true, elevation = 3.dp)
                     .padding(horizontal = 14.dp),
@@ -1043,12 +1173,338 @@ private fun PosterFace(
             ) {
                 Text(
                     text = hint,
-                    style = TextStyle(fontSize = 10.sp, color = Color.White.copy(alpha = 0.94f)),
+                    style = TextStyle(fontSize = 10.sp, color = Color.White.copy(alpha = 0.95f)),
                 )
             }
         }
     }
 }
+
+/**
+ * 冬日主题专属版本卡：雪夜冰湖 —— 深蓝到冰蓝的夜空渐变、右上冰月光晕、落雪与闪烁冰晶、
+ * 低透明的大雪花底纹、底部三层起伏雪丘；顶部还沿卡片上沿堆了一层不规则积雪。
+ * 白色版本号直接压在夜空中；底部提示胶囊落在雪地上，所以用深冰蓝文字保证可读。
+ */
+@Composable
+private fun WinterPosterFace(
+    versionName: String,
+    versionCode: Int,
+    hint: String,
+    width: Dp,
+) {
+    val g = LocalGlassColors.current
+    val transition = rememberInfiniteTransition(label = "winter-card")
+    val twinkle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(5600, easing = LinearEasing), RepeatMode.Restart),
+        label = "winter-card-twinkle",
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to Color(0xFF12304F),
+                    0.34f to Color(0xFF1F4F7E),
+                    0.62f to Color(0xFF3A78AB),
+                    0.82f to Color(0xFF74B4DC),
+                    1f to Color(0xFFA9D6F2),
+                ),
+            ),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val px = 1.dp.toPx()
+            // 1) 右上冰月光晕 + 月牙圆
+            val moon = Offset(w * 0.77f, h * 0.2f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFEAF7FF).copy(alpha = 0.60f), Color(0xFFBFE4FF).copy(alpha = 0.16f), Color.Transparent),
+                    center = moon,
+                    radius = w * 0.62f,
+                ),
+                radius = w * 0.62f,
+                center = moon,
+            )
+            drawCircle(Color(0xFFF4FCFF).copy(alpha = 0.94f), radius = w * 0.082f, center = moon)
+            drawCircle(Color.White.copy(alpha = 0.28f), radius = w * 0.15f, center = moon, style = Stroke(width = w * 0.007f))
+            // 2) 大雪花底纹（低透明）
+            drawSnowflakeGlyph(
+                color = Color.White.copy(alpha = 0.14f),
+                center = Offset(w * 0.5f, h * 0.47f),
+                radius = w * 0.36f,
+                strokeWidth = w * 0.014f,
+            )
+            // 3) 落雪（确定性伪随机）
+            for (i in 0 until 46) {
+                val fx = w * cardRand(i, 1)
+                val fy = h * cardRand(i, 2)
+                val r = w * (0.005f + 0.012f * cardRand(i, 3))
+                val alpha = 0.22f + 0.55f * cardRand(i, 4)
+                drawCircle(Color.White.copy(alpha = alpha), radius = r, center = Offset(fx, fy))
+            }
+            // 4) 冰晶闪点（随动画呼吸）
+            for (i in 0 until 9) {
+                val k = i + 41
+                val c = Offset(w * cardRand(k, 5), h * (0.06f + 0.62f * cardRand(k, 6)))
+                val tw = 0.5f + 0.5f * sin(twinkle * TAU + i * 1.9f)
+                val r = (2.1f + 1.6f * tw) * px
+                drawSparkle(Color.White.copy(alpha = 0.35f + 0.55f * tw), c, r)
+            }
+            // 5) 顶部积雪（沿卡片上沿，起伏不规则）
+            val cap = h * 0.085f
+            val top = Path()
+            top.moveTo(-2f, -2f)
+            top.lineTo(-2f, cap * (0.88f + 0.12f * sin(0.6f)))
+            val steps = 34
+            for (i in 0..steps) {
+                val x = w * i / steps
+                val u = x / w
+                val k = 0.62f + 0.26f * sin(u * TAU * 1.7f + 0.8f) + 0.11f * sin(u * TAU * 3.3f + 2.1f) + 0.06f * sin(u * TAU * 6.1f + 0.4f)
+                top.lineTo(x, cap * k.coerceIn(0.24f, 1f))
+            }
+            top.lineTo(w + 2f, cap * 0.8f)
+            top.lineTo(w + 2f, -2f)
+            top.close()
+            drawPath(
+                path = top,
+                brush = Brush.verticalGradient(
+                    0f to Color.White,
+                    0.65f to Color(0xFFF2FAFF),
+                    1f to Color(0xFFD6EBFF),
+                    startY = 0f,
+                    endY = cap,
+                ),
+            )
+            val topEdge = Path().apply {
+                for (i in 0..steps) {
+                    val x = w * i / steps
+                    val u = x / w
+                    val k = 0.62f + 0.26f * sin(u * TAU * 1.7f + 0.8f) + 0.11f * sin(u * TAU * 3.3f + 2.1f) + 0.06f * sin(u * TAU * 6.1f + 0.4f)
+                    val y = cap * k.coerceIn(0.24f, 1f)
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+            }
+            drawPath(topEdge, Color(0xFF7FB2DC).copy(alpha = 0.22f), style = Stroke(width = 3.2f * px, cap = StrokeCap.Round))
+            drawPath(topEdge, Color(0xFF5F9CD1).copy(alpha = 0.42f), style = Stroke(width = 1.1f * px, cap = StrokeCap.Round))
+            // 6) 底部三层雪丘（远 → 近，越近越白）
+            drawSnowHill(w, h, baseY = h * 0.80f, amp = h * 0.034f, phase = 0.6f, colors = listOf(Color(0xFFCDE7FB), Color(0xFFB6D9F4)))
+            drawSnowHill(w, h, baseY = h * 0.87f, amp = h * 0.028f, phase = 2.3f, colors = listOf(Color(0xFFF0F9FF), Color(0xFFD8EDFD)))
+            drawSnowHill(w, h, baseY = h * 0.935f, amp = h * 0.022f, phase = 4.1f, colors = listOf(Color(0xFFFFFFFF), Color(0xFFE8F5FF)))
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 22.dp, vertical = 20.dp),
+        ) {
+            // 左上品牌（带雪花标）
+            Row(
+                modifier = Modifier.align(Alignment.TopStart),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WinterMark(size = 16.dp, color = Color.White, strokeWidth = 1.4.dp)
+                Spacer(Modifier.width(7.dp))
+                Column {
+                    Text(
+                        text = "Frostune",
+                        style = TextStyle(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            letterSpacing = 1.2.sp,
+                        ),
+                    )
+                    Text(
+                        text = "WINTER EDITION",
+                        style = TextStyle(
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.62f),
+                            letterSpacing = 1.8.sp,
+                        ),
+                    )
+                }
+            }
+            // 右上「冬日限定」玻璃小标
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .height(26.dp)
+                    .glassBackground(RoundedCornerShape(50), light = true, elevation = 2.dp)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "❄ 冬日限定",
+                    style = TextStyle(
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.96f),
+                        letterSpacing = 0.4.sp,
+                    ),
+                )
+            }
+            // 中间：版本号（压夜空中）
+            Column(
+                modifier = Modifier.align(Alignment.Center).offset(y = (-14).dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "CURRENT BUILD",
+                    style = TextStyle(
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.62f),
+                        letterSpacing = 2.6.sp,
+                    ),
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "v",
+                        style = TextStyle(
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White.copy(alpha = 0.78f),
+                        ),
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                    Spacer(Modifier.width(1.dp))
+                    Text(
+                        text = versionName,
+                        style = TextStyle(
+                            fontSize = (54 - (versionName.length - 5).coerceAtLeast(0) * 6).coerceAtLeast(26).sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            letterSpacing = (-0.8).sp,
+                            shadow = Shadow(
+                                color = Color(0xFF0E2C4C).copy(alpha = 0.55f),
+                                offset = Offset(0f, 4f),
+                                blurRadius = 12f,
+                            ),
+                        ),
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Canvas(modifier = Modifier.size(width = 76.dp, height = 13.dp)) {
+                    val path = Path().apply {
+                        moveTo(3f, 2f)
+                        quadraticTo(size.width * 0.5f, size.height * 1.3f, size.width - 3f, 2f)
+                    }
+                    drawPath(path, Color.White.copy(alpha = 0.92f), style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round))
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "versionCode $versionCode",
+                    style = TextStyle(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        letterSpacing = 0.4.sp,
+                    ),
+                )
+            }
+            // 底部：提示胶囊压在雪地上 → 深冰蓝文字
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .height(30.dp)
+                        .glassBackground(RoundedCornerShape(50), strong = true, elevation = 4.dp)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = hint,
+                        style = TextStyle(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = g.ink.copy(alpha = 0.92f),
+                        ),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                WinterMark(size = 11.dp, color = g.inkSecondary.copy(alpha = 0.65f), strokeWidth = 1.0.dp)
+            }
+        }
+    }
+}
+
+/** 小星芒（四角星）：两条交叉细线 + 中心小圆点。 */
+private fun DrawScope.drawSparkle(color: Color, center: Offset, radius: Float) {
+    drawLine(color, Offset(center.x - radius, center.y), Offset(center.x + radius, center.y), strokeWidth = radius * 0.34f, cap = StrokeCap.Round)
+    drawLine(color, Offset(center.x, center.y - radius), Offset(center.x, center.y + radius), strokeWidth = radius * 0.34f, cap = StrokeCap.Round)
+    drawCircle(Color.White.copy(alpha = color.alpha), radius = radius * 0.30f, center = center)
+}
+
+/** 六枝雪花底纹（大号，低透明）。 */
+private fun DrawScope.drawSnowflakeGlyph(color: Color, center: Offset, radius: Float, strokeWidth: Float) {
+    for (k in 0 until 3) {
+        val a = k * PI / 3.0
+        val dx = kotlin.math.cos(a).toFloat() * radius
+        val dy = sin(a).toFloat() * radius
+        drawLine(color, Offset(center.x - dx, center.y - dy), Offset(center.x + dx, center.y + dy), strokeWidth = strokeWidth, cap = StrokeCap.Round)
+    }
+    for (k in 0 until 6) {
+        val a = k * PI / 3.0
+        val ux = kotlin.math.cos(a).toFloat()
+        val uy = sin(a).toFloat()
+        for ((dist, len, off) in listOf(Triple(0.96f, 0.30f, 42.0), Triple(0.60f, 0.24f, 36.0))) {
+            val px = center.x + ux * radius * dist
+            val py = center.y + uy * radius * dist
+            for (sign in intArrayOf(-1, 1)) {
+                val ba = k * PI / 3.0 + Math.toRadians(sign * off)
+                drawLine(
+                    color,
+                    Offset(px, py),
+                    Offset(px + kotlin.math.cos(ba).toFloat() * radius * len, py + sin(ba).toFloat() * radius * len),
+                    strokeWidth = strokeWidth * 0.8f,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+    }
+}
+
+/** 底部雪丘：上沿为两条正弦叠加的起伏曲线，下沿贴到卡片底。 */
+private fun DrawScope.drawSnowHill(w: Float, h: Float, baseY: Float, amp: Float, phase: Float, colors: List<Color>) {
+    val path = Path().apply {
+        moveTo(-2f, h + 2f)
+        lineTo(-2f, baseY)
+        val steps = 40
+        for (i in 0..steps) {
+            val x = w * i / steps
+            val u = x / w
+            val y = baseY + sin(u * TAU * 1.35f + phase) * amp + sin(u * TAU * 3.2f + phase * 1.7f) * amp * 0.35f
+            lineTo(x, y)
+        }
+        lineTo(w + 2f, h + 2f)
+        close()
+    }
+    drawPath(
+        path = path,
+        brush = Brush.verticalGradient(
+            colors = colors,
+            startY = baseY - amp,
+            endY = h,
+        ),
+    )
+}
+
+/** 卡片内落雪 / 闪点用的确定性伪随机（0..1）。 */
+private fun cardRand(i: Int, salt: Int): Float {
+    var x = i * 374761393 + salt * 668265263
+    x = (x xor (x ushr 13)) * 1274126177
+    x = x xor (x ushr 16)
+    return (x and 0x7FFFFFFF) / 2147483647f
+}
+
+private const val TAU = 6.2831855f
 
 /** 海报底色：主题色柔光斑（aurora）压暗成不透明的深色渐变，保证白字可读、卡面不透。 */
 private fun posterColors(g: GlassColors): List<Color> {

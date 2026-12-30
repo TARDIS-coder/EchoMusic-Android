@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +44,7 @@ import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.GlassSegmentedTabs
+import com.echomusic.android.ui.theme.LocalWinter
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInHorizontally
@@ -60,6 +62,7 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenUpdate: () -> Unit = {},
+    onOpenTimeline: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val quality by Session.qualityFlow.collectAsStateWithLifecycle()
@@ -160,6 +163,11 @@ fun SettingsScreen(
                                 SettingRow(
                                     title = "主题",
                                     value = themeMode.label,
+                                    subtitle = if (themeMode == ThemeMode.WINTER) {
+                                        "冬日：冰雪蓝白配色 + 飘雪 + 冰霜玻璃，自带主题色不受主题色影响"
+                                    } else {
+                                        null
+                                    },
                                     onClick = { showTheme = true },
                                     showChevron = true,
                                 )
@@ -236,6 +244,12 @@ fun SettingsScreen(
                                     showChevron = true,
                                 )
                                 UpdateCheckRow(onOpenUpdate = onOpenUpdate)
+                                SettingRow(
+                                    title = "版本时间线",
+                                    subtitle = "历代版本与更新要点，可下载体验 GitHub 上发布过的旧版本",
+                                    onClick = onOpenTimeline,
+                                    showChevron = true,
+                                )
                             }
                         }
                     }
@@ -379,12 +393,25 @@ private fun qualityHint(q: Quality): String = when (q) {
 
 @Composable
 internal fun GroupTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+    Row(
         modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 冬日主题：分组标题前加一枚小雪花
+        if (LocalWinter.current) {
+            com.echomusic.android.ui.components.WinterMark(
+                size = 12.dp,
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 1.15.dp,
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
 }
 
 @Composable

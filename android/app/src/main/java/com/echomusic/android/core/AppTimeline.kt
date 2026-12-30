@@ -35,7 +35,7 @@ data class TimelineEntry(
 /**
  * Frostune（原 EchoMusic Android / EchoMusic-Android）历代版本的软件时间线，按版本从新到旧排列。
  *
- * 覆盖 1.0.0 → 2.0.4 共 27 个版本：既包含只在本地发布过、GitHub 上没有 Release 的内部版本
+ * 覆盖 1.0.0 → 2.1.0 共 28 个版本：既包含只在本地发布过、GitHub 上没有 Release 的内部版本
  * （1.0.0 ~ 1.17.0 之间的版本，只在本机 `dist/` 留存 debug 包），也包含 GitHub 上发布过的版本
  * （1.18.0 起，带 Release 资产，可在时间线里直接下载体验）。
  *
@@ -45,6 +45,21 @@ object AppTimeline {
 
     /** 版本号 → 记录（从新到旧）。 */
     val entries: List<TimelineEntry> = listOf(
+        TimelineEntry(
+            versionName = "2.1.0",
+            versionCode = 32,
+            date = "2026-12-31",
+            title = "冬日主题 + 版本档案卡 + 更新取消修复",
+            highlights = listOf(
+                "新增「冬日」主题：独立的冰雪蓝白配色（不受主题色影响），全屏飘雪与雪花标记",
+                "冬日主题下所有玻璃组件上沿积雪：起伏雪堆、冷蓝雪沿线、呼吸闪烁的冰晶",
+                "检查更新页的当前版本卡片重做为版本档案卡，冬日主题下有专属的雪夜冰湖版本卡",
+                "修复应用内更新下载取消不掉（点取消立刻中断请求并清理临时文件）",
+                "「版本时间线」入口移到 设置 → 关于（检查更新下面）",
+            ),
+            releaseTag = "v2.1.0",
+            assetName = "Frostune-2.1.0-release.apk",
+        ),
         TimelineEntry(
             versionName = "2.0.4",
             versionCode = 31,

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.echomusic.android.data.AppStyle
+import com.echomusic.android.ui.components.snowCap
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -133,11 +134,19 @@ fun Modifier.glass(
 ): Modifier {
     val g = LocalGlassColors.current
     val backdrop = LocalBackdrop.current
+    // 冬日：每个玻璃组件上沿都盖一层有起伏的积雪（非冬日时 snowCap 原样返回）
+    val snowSeed = elevation.value.toInt() * 7 + (if (strong) 11 else 0) + (if (light) 3 else 0)
+    val snowIntensity = when {
+        strong -> 1f
+        light -> 0.82f
+        else -> 0.92f
+    }
     if (LocalGlassStyle.current == AppStyle.LIQUID &&
         backdrop != null &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     ) {
         return liquidGlass(backdrop, shape, strong, light, elevation, g)
+            .snowCap(shape, seed = snowSeed, intensity = snowIntensity)
     }
     val dark = g.ink.luminance() > 0.5f
     val bg = when {
@@ -147,12 +156,23 @@ fun Modifier.glass(
     }
     // 质感优化：玻璃面改为「顶高光 → 中部通透 → 底部微暗」的三段纵向渐变，
     // 描边也换成上亮下暗的渐变亮边（替代原来整圈同亮度的纯色描边），更像一块有厚度的玻璃。
-    val body = Brush.verticalGradient(
-        0f to g.highlight,
-        0.16f to g.highlight.copy(alpha = g.highlight.alpha * 0.28f),
-        0.46f to Color.Transparent,
-        1f to Color.Black.copy(alpha = if (dark) 0.16f else 0.05f),
-    )
+    val winter = LocalWinter.current
+    val body = if (winter) {
+        // 冬日：玻璃面顶部叠一层偏冷的雪霜高光，底部只留很淡的冷蓝暗部
+        Brush.verticalGradient(
+            0f to Color(0xFFF4FAFF).copy(alpha = 0.72f),
+            0.2f to Color(0xFFEAF5FF).copy(alpha = 0.22f),
+            0.5f to Color.Transparent,
+            1f to Color(0xFF2F5E8E).copy(alpha = 0.08f),
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to g.highlight,
+            0.16f to g.highlight.copy(alpha = g.highlight.alpha * 0.28f),
+            0.46f to Color.Transparent,
+            1f to Color.Black.copy(alpha = if (dark) 0.16f else 0.05f),
+        )
+    }
     val rim = Brush.verticalGradient(
         0f to g.glassBorder,
         0.55f to g.glassBorder.copy(alpha = g.glassBorder.alpha * 0.7f),
@@ -163,6 +183,7 @@ fun Modifier.glass(
         .background(bg, shape)
         .background(body, shape)
         .border(width = 1.2.dp, brush = rim, shape = shape)
+        .snowCap(shape, seed = snowSeed, intensity = snowIntensity)
 }
 
 /**

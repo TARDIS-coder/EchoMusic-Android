@@ -66,11 +66,7 @@ private const val PAGE_ENTER_SETTLE_MS = 320L
  * 5. 到位后（`arrived`）其余 8 个元素（含「检查更新」胶囊）按 `index * 70ms` 交错淡入 + 上滑。
  */
 @Composable
-fun AboutScreen(
-    onBack: () -> Unit,
-    onOpenUpdate: () -> Unit = {},
-    onOpenTimeline: () -> Unit = {},
-) {
+fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
     // 屏幕（root）中心；图标布局位置在 root 中的中心
     var stageCenter by remember { mutableStateOf<Offset?>(null) }
     var iconCenter by remember { mutableStateOf<Offset?>(null) }
@@ -194,33 +190,13 @@ fun AboutScreen(
                 )
                 Spacer(Modifier.height(22.dp))
 
-                AboutCard(
-                    title = "版本时间线",
-                    modifier = Modifier
-                        .enterAnimation(5, ready = arrived)
-                        .clickable(onClick = onOpenTimeline),
-                ) {
-                    Text(
-                        text = "从 1.0.0 到 ${BuildConfig.VERSION_NAME} 的历代版本与更新要点，" +
-                            "包括没在 GitHub 发布过的内部版本；发布过的旧版本还能直接下载体验（独立包名，新旧共存）。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "查看版本时间线 ›",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                AboutCard("灵感与来源", modifier = Modifier.enterAnimation(6, ready = arrived)) {
+                AboutCard("灵感与来源", modifier = Modifier.enterAnimation(5, ready = arrived)) {
                     AboutLine("EchoMusic 桌面端", "hoowhoami/EchoMusic · GPL-3.0")
                     AboutLine("接口协议参考", "MakcRe/KuGouMusicApi · MIT")
                     AboutLine("播放内核", "AndroidX Media3 / ExoPlayer")
                 }
                 Spacer(Modifier.height(14.dp))
-                AboutCard("开源组件", modifier = Modifier.enterAnimation(7, ready = arrived)) {
+                AboutCard("开源组件", modifier = Modifier.enterAnimation(6, ready = arrived)) {
                     AboutLine("界面", "Jetpack Compose · Material 3")
                     AboutLine("液态玻璃", "Kyant0/AndroidLiquidGlass · Apache-2.0")
                     AboutLine("网络", "OkHttp · org.json")
@@ -228,7 +204,7 @@ fun AboutScreen(
                     AboutLine("测试", "JUnit 4")
                 }
                 Spacer(Modifier.height(14.dp))
-                AboutCard("免责声明", modifier = Modifier.enterAnimation(8, ready = arrived)) {
+                AboutCard("免责声明", modifier = Modifier.enterAnimation(7, ready = arrived)) {
                     Text(
                         text = "Frostune 是非官方的个人学习项目，与酷狗音乐官方无任何关联。" +
                             "所有歌曲、歌词、评论等内容与版权均归酷狗音乐及其权利人所有，本应用不存储、不传播任何音频文件，" +
@@ -242,7 +218,7 @@ fun AboutScreen(
                     text = "Made with ♥ for music",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.enterAnimation(9, ready = arrived),
+                    modifier = Modifier.enterAnimation(8, ready = arrived),
                 )
                 Spacer(Modifier.height(28.dp))
             }

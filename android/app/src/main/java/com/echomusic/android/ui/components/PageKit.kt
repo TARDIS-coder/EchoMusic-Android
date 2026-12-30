@@ -71,6 +71,7 @@ import com.echomusic.android.data.AppStyle
 import com.echomusic.android.ui.theme.LocalBackdrop
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.LocalGlassStyle
+import com.echomusic.android.ui.theme.LocalWinter
 import com.echomusic.android.ui.theme.glassBackground
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -126,14 +127,21 @@ fun PageTopBar(
             Spacer(Modifier.width(16.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // 冬日主题：标题前加一枚雪花标
+                if (LocalWinter.current) {
+                    WinterMark(size = 14.dp, strokeWidth = 1.25.dp)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
@@ -311,7 +319,8 @@ fun GlassSegmentedTabs(
                         } else {
                             Modifier.background(MaterialTheme.colorScheme.surface, shape)
                         },
-                    ),
+                    )
+                    .snowCap(shape, seed = 31, intensity = 0.68f),
             )
 
             // 2) 分段文字（选中项主题色 / 未选中次要墨色）

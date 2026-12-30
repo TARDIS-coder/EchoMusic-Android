@@ -60,6 +60,7 @@ import com.echomusic.android.data.AppStyle
 import com.echomusic.android.data.ArtistInfo
 import com.echomusic.android.data.PlaylistSource
 import com.echomusic.android.data.Session
+import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.MiniPlayer
@@ -73,6 +74,7 @@ import com.echomusic.android.ui.theme.glass
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.echomusic.android.ui.components.LiquidNavBar
+import com.echomusic.android.ui.components.Snowfall
 import com.echomusic.android.data.NavBarStyle
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
@@ -137,6 +139,8 @@ fun AppRoot() {
     BackHandler(enabled = backStack.isNotEmpty()) { pop() }
 
     val appStyle by Session.appStyleFlow.collectAsStateWithLifecycle()
+    val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
+    val winter = themeMode == ThemeMode.WINTER
     val backdrop = rememberLayerBackdrop()
 
     // 登录后（含冷启动恢复登录态）补拉一次账号资料：扫码登录的返回常常缺头像 / 背景图 / 昵称
@@ -253,11 +257,11 @@ fun AppRoot() {
                     onOpenAbout = { push(Route.About) },
                     onOpenImport = { push(Route.Import) },
                     onOpenUpdate = { push(Route.Update) },
+                    onOpenTimeline = { push(Route.Timeline) },
                 )
                 Route.About -> AboutScreen(
                     onBack = { pop() },
                     onOpenUpdate = { push(Route.Update) },
-                    onOpenTimeline = { push(Route.Timeline) },
                 )
                 Route.Timeline -> TimelineScreen(
                     playback = playback,
@@ -281,6 +285,10 @@ fun AppRoot() {
             }
         }
 
+        // 冬日主题：全屏飘雪 + 上下冰霜渐隐（只画不挡点击）
+        if (winter) {
+            Snowfall(Modifier.fillMaxSize())
+        }
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier

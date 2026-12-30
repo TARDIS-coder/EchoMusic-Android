@@ -43,6 +43,7 @@ import com.echomusic.android.data.AppStyle
 import com.echomusic.android.data.NavBarStyle
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.ThemeColor
+import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.player.AudioFx
 import com.echomusic.android.player.AudioOutputs
 import com.echomusic.android.player.EqPreset
@@ -232,15 +233,21 @@ private fun FxSliderRow(
 @Composable
 fun ThemeColorSettingRow() {
     val color by Session.themeColorFlow.collectAsStateWithLifecycle()
+    val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
     var show by remember { mutableStateOf(false) }
+    val winter = themeMode == ThemeMode.WINTER
     SettingRow(
         title = "主题色",
-        value = color.label,
-        subtitle = "换一套强调色与背景渐变；极光 = 主界面磨砂玻璃的默认风格",
-        onClick = { show = true },
-        showChevron = true,
+        value = if (winter) "冬日冰蓝（固定）" else color.label,
+        subtitle = if (winter) {
+            "冬日主题自带冰雪配色，不受主题色影响；切回其它主题后恢复所选主题色"
+        } else {
+            "换一套强调色与背景渐变；极光 = 主界面磨砂玻璃的默认风格"
+        },
+        onClick = if (winter) null else ({ show = true }),
+        showChevron = !winter,
     )
-    if (show) {
+    if (show && !winter) {
         GlassDialog(
             onDismissRequest = { show = false },
             title = { Text("主题色") },

@@ -26,9 +26,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
             val themeColor by Session.themeColorFlow.collectAsStateWithLifecycle()
+            val winter = themeMode == ThemeMode.WINTER
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
+                ThemeMode.WINTER -> false
                 ThemeMode.DARK -> true
             }
             val view = LocalView.current
@@ -39,7 +41,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !darkTheme
                 }
             }
-            EchoTheme(darkTheme = darkTheme, color = themeColor) {
+            EchoTheme(darkTheme = darkTheme, color = themeColor, winter = winter) {
                 AppRoot()
             }
         }

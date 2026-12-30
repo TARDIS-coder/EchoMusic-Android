@@ -72,8 +72,10 @@ import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.PlayTriangle
 import com.echomusic.android.ui.components.Waveform
 import com.echomusic.android.ui.components.focusRing
+import com.echomusic.android.ui.components.WinterMark
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glassBackground
+import com.echomusic.android.ui.theme.LocalWinter
 
 /**
  * 主界面（磨砂玻璃风格）：对应参考设计 index.html 的原生实现。
@@ -224,6 +226,10 @@ private fun BrandHeader(onOpenSearch: () -> Unit, onMic: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (LocalWinter.current) {
+            WinterMark(size = 15.dp, color = g.ink, strokeWidth = 1.3.dp)
+            Spacer(Modifier.width(6.dp))
+        }
         Text(
             text = "Frostune",
             style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp, color = g.ink),

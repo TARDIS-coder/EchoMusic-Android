@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.echomusic.android.ui.theme.GlassWindow
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalWinter
 import com.echomusic.android.ui.theme.glassBackground
 
 /**
@@ -72,12 +73,16 @@ fun GlassSheet(
                         .padding(top = 10.dp, bottom = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 38.dp, height = 4.dp)
-                            .clip(CircleShape)
-                            .background(g.inkSecondary.copy(alpha = 0.35f)),
-                    )
+                    if (LocalWinter.current) {
+                        WinterMark(size = 15.dp, color = g.inkSecondary.copy(alpha = 0.65f))
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 38.dp, height = 4.dp)
+                                .clip(CircleShape)
+                                .background(g.inkSecondary.copy(alpha = 0.35f)),
+                        )
+                    }
                 }
                 content()
             }
