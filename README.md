@@ -183,7 +183,7 @@ cd D:\agent\EchoMusic\android
 - 歌词翻译未实现（酷狗概念版无公开翻译接口）；歌词过滤为纯文本替换，被修改的行不再保留逐字高亮
 - **音乐云盘不支持上传**，只能查看/播放/删除；听歌识曲是「服务端识别」方案（上传原始 PCM，不做本地指纹），采样率 8kHz 为探测推断，识别率有待真机确认
 - 云盘/歌单管理的响应字段按多个别名容错解析（无法在无账号环境验证真实字段名），失败时会给出接口错误信息
-- 更新检查依赖公开仓库 [TARDIS-coder/EchoMusic-Android](https://github.com/TARDIS-coder/EchoMusic-Android) 根目录的 `update.json`（`core/AppUpdate.kt` 的 `UPDATE_URLS`：8 个镜像任意一个可达即可；发新版时改这份清单的 `versionCode` / `versionName` / `notes` / `apkUrl` / `sizeBytes`）；全部不可达时页面给出「检查更新失败」与重试；清单格式错误版本时以第一个可解析的源为准；jsDelivr 有分钟级缓存，新清单可能要等几分钟才生效
+- 更新检查依赖公开仓库 [TARDIS-coder/EchoMusic-Android](https://github.com/TARDIS-coder/EchoMusic-Android) 根目录的 `update.json`（`core/AppUpdate.kt` 的 `UPDATE_URLS`：8 个镜像任意一个可达即可；发新版时改这份清单的 `versionCode` / `versionName` / `notes` / `apkUrl` / `sizeBytes`）；全部不可达时页面给出「检查更新失败」与重试；清单格式错误版本时以第一个可解析的源为准；jsDelivr 对分支引用（`@main`）的缓存最长约 12 小时（本次实测发 1.18.1 后 Pages / ghproxy.net 立刻是 22，jsDelivr 还停在 21），所以检查更新是「并发拉 8 个源取 versionCode 最大」，只要有一个源是新的就不会漏版本
 - 分享文案只有文字，不含酷狗链接（链接格式未验证，不放打不开的地址）
 - 概念版 VIP 状态走 `kugouvip.kugou.com/v1/get_union_vip?busi_type=concept`（拿不到结论时回退 `v2/batch_union_vipinfo`），响应字段按多种形态容错解析（`data/busi_vip` 对象 / 数组 / `{userid:[…]}` map，`main_vip` 的 `vip_type` / `user_type` 等）；**带登录态的成功响应无法在无账号环境验证**，若登录后仍显示未开通请提供原始响应的字段名。会员查询失败或没给出结论时会保留已保存的状态，不会误清；明确判定为非会员（`resolved=true` 且 `isVip=false`）才会清回未开通
 - 输出设备「当前路由」在 Android 12 以下退化为「扬声器 / 有线耳机」的粗判断；Android 不支持位完美独占输出
