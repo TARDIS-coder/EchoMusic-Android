@@ -163,12 +163,14 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                 // 1.18.1：补上交错入场（之前漏了 enterAnimation，一打开页面它就杵在那里）
                 Row(
                     modifier = Modifier
+                        // 1.18.2：enterAnimation 必须放在链首（最外层）——放链尾时它的 graphicsLayer 只罩住
+                        // Row 自己的文字，外层 glassBackground 画的胶囊底不受 alpha 影响，于是「文字没了、壳先出来」。
+                        .enterAnimation(3, ready = arrived)
                         .height(34.dp)
                         .glassBackground(RoundedCornerShape(50), elevation = 6.dp)
                         .focusRing(RoundedCornerShape(50))
                         .clickable(onClick = onOpenUpdate)
-                        .padding(horizontal = 16.dp)
-                        .enterAnimation(3, ready = arrived),
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
