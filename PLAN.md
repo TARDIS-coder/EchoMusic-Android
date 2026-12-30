@@ -141,6 +141,8 @@
 >   4) **关于页起始居中**：`AboutScreen` 的 `stageCenter` 由「内容区（顶栏以下）中心」改为「root（整屏）中心」（`coords.findRootCoordinates()` 的尺寸），图标起始不再偏下约 28dp。
 >   5) 单测：`AppUpdateTest` 重写为 12 条（合计 164）；版本 1.18.0 / versionCode 21，构建日志 `ref/build30.log`。**GitHub 已接入**：仓库 <https://github.com/TARDIS-coder/EchoMusic-Android>（public，默认分支 `main`）已推送源码 + `.github/workflows` + `.gitignore` + `update.json`；release `v1.18.0` 已上传 `EchoMusic-Android-1.18.0-release.apk`（release 资源即 `update.json` 的 `apkUrl`）；GitHub Pages 已开启，`https://tardis-coder.github.io/EchoMusic-Android/update.json` 可读（兜底源）；本机 `curl` 实测：fastly/gcore/testingcf.jsdelivr.net、jsd.onmicrosoft.cn、gh-proxy.com、ghproxy.net、GitHub Pages 均 200，cdn.jsdelivr.net 与 raw.githubusercontent 连接被重置（故排在同组镜像之后）；Actions 前两次运行在 `android-actions/setup-android@v3` 装包步骤失败（默认包 `tools` 已被移除、`packages` 多行输入被当成一个包名），已改为直接用 runner 自带 `sdkmanager` 显式装 `platform-tools / platforms;android-35 / build-tools;35.0.0`，run 52712319702 全绿（success）；`decideAll` 改为「取 versionCode 最大的可解析清单」（CDN 缓存旧清单时不误报已是最新）。
 
+>   6) **1.18.1 补丁（关于页两处小修）**：`AboutScreen` 图标动画加 `PAGE_ENTER_SETTLE_MS = 320ms` 延迟——`AnimatedContent` 的 push 进场（280ms 从右滑入 22% 宽 + 220ms 淡入）是整页 `graphicsLayer` 位移，图标按 root 坐标算的「屏幕正中」会被整页一起带走，之前一进页面图标偏右；现在等整页停稳、图标才在屏幕正中渐显。「检查更新」玻璃胶囊补 `enterAnimation(3, ready = arrived)`，后续元素序号顺延到 8（描述 4、三张卡 5/6/7、页脚 8）。版本 1.18.1 / versionCode 22，构建日志 `ref/build32.log`。
+
 每批交付物固定为：更新的 `README.md`、`dist/EchoMusic-Android-<版本>-{release,debug,source.zip}`，以及一句话「已验证 / 待你真机验证」。
 
 ### B1 · v1.2.0「播放体验 + 续播持久化 + 遥控器适配」 ✅ 已完成（1.4.0）
