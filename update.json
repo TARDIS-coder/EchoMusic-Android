@@ -1,8 +1,8 @@
 {
-    "versionCode":  25,
-    "versionName":  "1.19.0",
-    "notes":  "- 播放页按 HyperOS 风格重做（Compose 原生实现）：流光背景、叠层封面（滑动切歌）、迷你歌词单行滚动、全屏歌词层\n- 播放页控件重排：流光进度条、圆形渐变主按钮带涟漪、倍速胶囊点击即切、工具行含音效/音量面板\n- 新增彩蛋：在「检查更新」页连续点击版本卡片 10 次，卡片旋转 3 圈后「推送」9.9.9（实际就是当前版本）",
-    "apkUrl":  "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v1.19.0/EchoMusic-Android-1.19.0-release.apk",
-    "sizeBytes":  17325515,
+    "versionCode":  24,
+    "versionName":  "1.18.3",
+    "notes":  "- 「我的」资料卡背景条加高到 136dp，酷狗账号背景图能多露近一半\n- 检查更新页卡片美化：新版本卡（NEW 徽标 / 渐变版本号 / 元信息标签）\n- 检查更新页卡片美化：海报卡（同心圆环 + 斜向高光）、更新内容卡（图标 + 条数 + 序号 + 分隔线）、亮点卡（水印序号 + 渐变短线）\n- 主按钮改成主题色深渐变胶囊，已是最新加对勾徽标",
+    "apkUrl":  "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v1.18.3/EchoMusic-Android-1.18.3-release.apk",
+    "sizeBytes":  17292743,
     "publishedAt":  "2026-12-30"
 }
