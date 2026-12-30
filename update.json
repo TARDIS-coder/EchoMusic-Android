@@ -1,8 +1,8 @@
 {
-    "versionCode":  21,
-    "versionName":  "1.18.0",
-    "notes":  "- 新增「检查更新」页面：检查中动画 → 旧版本海报卡斜向撕页转场 → 新版本介绍与更新内容\n- 接入 GitHub 更新检查：jsDelivr 多节点 / GitHub 加速代理 / GitHub Pages 多个镜像自动兜底\n- 液态玻璃再调透明：降低白/黑 tint 覆盖率与轮廓高光，背景的色彩与折射更明显\n- 修复关于页开启动画里应用图标起始位置偏下、不居中的问题\n- 关于页新增「检查更新」入口，更新说明按要点分条展示",
-    "apkUrl":  "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v1.18.0/EchoMusic-Android-1.18.0-release.apk",
-    "sizeBytes":  17292747,
+    "versionCode":  22,
+    "versionName":  "1.18.1",
+    "notes":  "- 关于页启动动画：等整页进场动画停稳后，图标才在屏幕正中开始渐显，不再偏右\n- 关于页的「检查更新」胶囊补上交错入场，不再一打开页面就显示\n- 更新检查改为取所有镜像里 versionCode 最大的清单，CDN 缓存旧清单时不会误报「已是最新」",
+    "apkUrl":  "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v1.18.1/EchoMusic-Android-1.18.1-release.apk",
+    "sizeBytes":  17292743,
     "publishedAt":  "2026-12-30"
 }
