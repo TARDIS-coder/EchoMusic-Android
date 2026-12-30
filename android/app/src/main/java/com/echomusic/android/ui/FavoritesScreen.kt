@@ -22,14 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.core.FavoriteSort
 import com.echomusic.android.core.applyFavorites
@@ -57,8 +52,10 @@ import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.GlassSegmentedTabs
 import com.echomusic.android.ui.components.PlayTriangle
 import com.echomusic.android.ui.components.Waveform
+import com.echomusic.android.ui.components.GlassSortPill
+import com.echomusic.android.ui.components.SortDialog
+import com.echomusic.android.ui.components.SortOption
 import com.echomusic.android.ui.components.focusRing
-import com.echomusic.android.ui.theme.GlassWindow
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glassBackground
 
@@ -171,11 +168,13 @@ fun FavoritesScreen(
     }
 
     if (showSort) {
-        FavoriteSortDialog(
-            sort = sort,
+        SortDialog(
+            options = FavoriteSort.entries.map { SortOption(it.label, it.desc) },
+            selected = sort.ordinal,
             descending = desc,
-            onSelectSort = { Session.favSort = it },
-            onToggleDescending = { Session.favDesc = it },
+            onSelect = { Session.favSort = FavoriteSort.entries[it] },
+            onDescendingChange = { Session.favDesc = it },
+            descendingHint = "在所选排序方式上反向排列（空歌手 / 空专辑仍排最后）",
             onDismiss = { showSort = false },
         )
     }
@@ -207,7 +206,7 @@ private fun FavoritesList(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
-                FavoriteSortPill(sort = sort, descending = descending, onClick = onOpenSort)
+                GlassSortPill(label = sort.label, descending = descending, onClick = onOpenSort)
             }
             Spacer(Modifier.height(10.dp))
         }
@@ -320,121 +319,6 @@ private fun FavoriteSearchField(
             }
         } else {
             Spacer(Modifier.width(8.dp))
-        }
-    }
-}
-
-/** 排序入口：胶囊按钮，显示当前排序方式（倒序时带 ↓），点击打开玻璃弹窗。 */
-@Composable
-private fun FavoriteSortPill(
-    sort: FavoriteSort,
-    descending: Boolean,
-    onClick: () -> Unit,
-) {
-    val g = LocalGlassColors.current
-    Row(
-        modifier = Modifier
-            .height(40.dp)
-            .glassBackground(RoundedCornerShape(50), strong = true, elevation = 8.dp)
-            .focusRing(RoundedCornerShape(50))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.SwapVert,
-            contentDescription = "展示顺序：${sort.label}${if (descending) "（倒序）" else ""}",
-            tint = g.ink,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = if (descending) "${sort.label} ↓" else sort.label,
-            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = g.ink),
-            maxLines = 1,
-        )
-    }
-}
-
-/** 展示顺序弹窗：玻璃卡片 + 说明式单选（默认 / 歌名 / 歌手 / 专辑 / 时长）+ 倒序开关，选择立即生效。 */
-@Composable
-private fun FavoriteSortDialog(
-    sort: FavoriteSort,
-    descending: Boolean,
-    onSelectSort: (FavoriteSort) -> Unit,
-    onToggleDescending: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val g = LocalGlassColors.current
-    Dialog(onDismissRequest = onDismiss) {
-        GlassWindow {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .glassBackground(RoundedCornerShape(24.dp), strong = true, elevation = 18.dp)
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-            ) {
-                Text(
-                    text = "展示顺序",
-                    style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = g.ink),
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "选择后立即生效并会记住",
-                    style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
-                )
-                Spacer(Modifier.height(8.dp))
-                FavoriteSort.entries.forEach { s ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .focusRing(RoundedCornerShape(12.dp))
-                            .clickable { onSelectSort(s) }
-                            .padding(vertical = 6.dp, horizontal = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = s.label,
-                                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = g.ink),
-                            )
-                            Text(
-                                text = s.desc,
-                                style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
-                            )
-                        }
-                        RadioButton(selected = s == sort, onClick = { onSelectSort(s) })
-                    }
-                }
-                HorizontalDivider(color = g.inkSecondary.copy(alpha = 0.16f))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "倒序",
-                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = g.ink),
-                        )
-                        Text(
-                            text = "在所选排序方式上反向排列（空歌手 / 空专辑仍排最后）",
-                            style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
-                        )
-                    }
-                    Switch(checked = descending, onCheckedChange = onToggleDescending)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text("完成", style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = g.ink))
-                    }
-                }
-            }
         }
     }
 }

@@ -1,16 +1,22 @@
 package com.echomusic.android.data
 
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 class ApiException(message: String, val code: Int = -1) : Exception(message)
 
@@ -25,6 +31,18 @@ class KugouClient {
         .writeTimeout(20, TimeUnit.SECONDS)
         .callTimeout(35, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
+        .build()
+
+    /**
+     * 小文件下载专用通道（更新清单 `update.json`）：连接 3 秒、读 4 秒、整次调用 5 秒，
+     * 且通过 `rawGetAsync` 支持真正取消（一个源慢/被墙不会拖住其它源）。
+     */
+    private val smallHttp = OkHttpClient.Builder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false)
+        .followRedirects(true)
         .build()
 
     private val jsonMedia = "application/json;charset=utf-8".toMediaType()
@@ -204,6 +222,58 @@ class KugouClient {
             throw ApiException("请求超时，请稍后重试", -2)
         } catch (e: IOException) {
             throw ApiException("网络异常，请稍后重试", -2)
+        }
+    }
+
+    /**
+     * 可取消的异步文本 GET：走 [smallHttp]（短超时），协程取消时立即 `call.cancel()`，
+     * 不会像阻塞版 `rawGet` 那样把线程占满整个 callTimeout。用于并发拉取更新清单。
+     */
+    suspend fun rawGetAsync(
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        userAgent: String = "Mozilla/5.0 (Linux; Android 13) EchoMusic/1.0",
+    ): String {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", userAgent)
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Cache-Control", "no-cache")
+            .get()
+            .apply { for ((k, v) in headers) header(k, v) }
+            .build()
+        val call = smallHttp.newCall(request)
+        return suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation { runCatching { call.cancel() } }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (!cont.isActive) return
+                    cont.resumeWithException(
+                        when (e) {
+                            is UnknownHostException -> ApiException("网络不可用，请检查网络连接", -2)
+                            is SocketTimeoutException -> ApiException("请求超时，请稍后重试", -2)
+                            else -> ApiException("网络异常，请稍后重试", -2)
+                        },
+                    )
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val result = runCatching {
+                        response.use { resp ->
+                            val text = resp.body?.string().orEmpty()
+                            if (!resp.isSuccessful) throw ApiException("请求失败 (${resp.code})", resp.code)
+                            text
+                        }
+                    }
+                    if (!cont.isActive) return
+                    result.fold(
+                        onSuccess = { cont.resume(it) },
+                        onFailure = { e ->
+                            cont.resumeWithException(e as? ApiException ?: ApiException("网络异常，请稍后重试", -2))
+                        },
+                    )
+                }
+            })
         }
     }
 

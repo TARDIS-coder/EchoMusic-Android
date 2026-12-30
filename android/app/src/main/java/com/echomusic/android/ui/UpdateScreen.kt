@@ -111,13 +111,19 @@ private sealed interface UpdateUi {
 private val PeelEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
 /** 检查态至少停留的时长（避免请求太快时「检查中」一闪而过）。 */
-private const val MIN_CHECKING_MS = 900L
+private const val MIN_CHECKING_MS = 500L
 
 /** 撕页转场时长（参考页面约 3.4s 含检查与入场，这里撕页本身 2.4s + 其余元素 70ms 交错）。 */
 private const val PEEL_MS = 2400
 
 /** 检测到新版本后自动翻页前的停留时长（1.19.1 起改为自动翻页，不再需要手动点海报）。 */
 private const val AUTO_PEEL_MS = 2000L
+
+/** 彩蛋卡片旋转的时长（2.0.2 起从 1s 放慢到 2.6s，末尾长缓出、慢慢减速停住）。 */
+private const val SPIN_MS = 2600
+
+/** 旋转缓动：起步轻、中段带起来、后半段长距离减速直到停住（不是匀速停）。 */
+private val SpinEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 
 /**
  * 「检查更新」页（1.18.0，参考 OriginOS 系统升级动画的版式与节奏，但画面全部用 Compose 原生重画）。
@@ -890,8 +896,8 @@ private fun posterColors(g: GlassColors): List<Color> {
  * 「已是最新」页：一张当前版本的海报卡 + 说明 + 重新检查（1.18.2，替代原来的对勾状态页）。
  *
  * 1.19.0 彩蛋：连续点击海报卡（版本卡片）10 次（两次间隔 ≤1.5s），卡片做伪 3D 翻转 3 圈
- * （绕 Y 轴带透视旋转，转到侧面时略暗 + 轻微放大抬起），然后由 [onEasterEgg] 切到
- * 「发现新版本 9.9.9」——实际上就是当前版本。
+ * （绕 Y 轴带透视旋转，转到侧面时略暗 + 轻微放大抬起；2.0.2 起放慢到 [SPIN_MS] 并缓慢减速停住），
+ * 然后由 [onEasterEgg] 切到「发现新版本 9.9.9」——实际上就是当前版本。
  */
 @Composable
 private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit, onEasterEgg: () -> Unit) {
@@ -946,7 +952,7 @@ private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit, onE
                             scope.launch {
                                 spin.animateTo(
                                     targetValue = EasterEgg.ROTATION_DEGREES,
-                                    animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(durationMillis = SPIN_MS, easing = SpinEasing),
                                 )
                                 onEasterEgg()
                             }

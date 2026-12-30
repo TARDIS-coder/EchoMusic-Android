@@ -438,6 +438,37 @@ class PlaybackController(private val app: Application) {
         saveQueueState(force = true)
     }
 
+    /**
+     * 播放顺序四态循环（播放页「播放顺序」胶囊按钮用）：
+     * 列表循环 → 单曲循环 → 顺序播放 → 随机播放 → 列表循环。
+     */
+    fun cyclePlayMode() {
+        val c = controller ?: return
+        val nextShuffle: Boolean
+        val nextRepeat: Int
+        when {
+            c.shuffleModeEnabled -> {
+                nextShuffle = false
+                nextRepeat = Player.REPEAT_MODE_ALL
+            }
+            c.repeatMode == Player.REPEAT_MODE_ALL -> {
+                nextShuffle = false
+                nextRepeat = Player.REPEAT_MODE_ONE
+            }
+            c.repeatMode == Player.REPEAT_MODE_ONE -> {
+                nextShuffle = false
+                nextRepeat = Player.REPEAT_MODE_OFF
+            }
+            else -> {
+                nextShuffle = true
+                nextRepeat = Player.REPEAT_MODE_ALL
+            }
+        }
+        c.shuffleModeEnabled = nextShuffle
+        c.repeatMode = nextRepeat
+        saveQueueState(force = true)
+    }
+
     fun toggleShuffle() {
         val c = controller ?: return
         c.shuffleModeEnabled = !c.shuffleModeEnabled

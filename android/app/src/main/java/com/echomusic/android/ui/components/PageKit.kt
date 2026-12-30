@@ -1,7 +1,15 @@
 package com.echomusic.android.ui.components
 
+import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -9,10 +17,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -25,17 +36,55 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.echomusic.android.data.AppStyle
+import com.echomusic.android.ui.theme.LocalBackdrop
+import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalGlassStyle
 import com.echomusic.android.ui.theme.glassBackground
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** 详情类页面的最大内容宽度（大屏居中，与主界面一致）。 */
 val PAGE_MAX_WIDTH: Dp = 640.dp
@@ -139,8 +188,16 @@ fun GlassPage(
 }
 
 /**
- * 玻璃分段切换条（搜索类型 / 歌手页 tab）：胶囊玻璃底 + 选中项实心并染主题色。
- * 之前 SearchScreen 与 ArtistScreen 各自内联了一份一模一样的实现。
+ * 液态玻璃分段切换条（收藏页的「我的收藏 / 我的歌单」、设置页顶栏的分类、搜索类型、歌手页 tab 共用）。
+ *
+ * 2.0.2 起从「选中项直接换底色」升级为液态玻璃滑动指示器（对齐底部导航 [LiquidNavBar] 的手感）：
+ * - 选中项是一枚玻璃胶囊：液态玻璃模式下用 backdrop 实时折射背景（含按压才出现的镜片 / 高光 / 内阴影），
+ *   磨砂模式下是实心 surface 胶囊；文字与图标随选中项淡入主题色；
+ * - 点按任意分段 → 胶囊用 spring(1f, 1000f) 临界阻尼滑过去（不过冲，落点正好盖住该分段）；
+ * - 按住选中胶囊左右拖动：位置 `value` 用 spring 跟手（目标值累加），速度经 spring(0.5f, 300f) 平滑 →
+ *   胶囊按速度做液体拉伸 / 压扁（横向最多 ±20%，纵向反向 ±20%），按压时略微鼓起；
+ *   每跨过一个分段反馈一次触感，松手按最近的段吸附并回调 onSelect；
+ * - 在空白分段上横向滑动 ≥ 24dp 切相邻分段，轻点则直接选中该分段。
  */
 @Composable
 fun GlassSegmentedTabs(
@@ -150,33 +207,305 @@ fun GlassSegmentedTabs(
     modifier: Modifier = Modifier,
     elevation: Dp = 4.dp,
 ) {
-    Row(
+    if (labels.isEmpty()) return
+    val g = LocalGlassColors.current
+    val dark = g.ink.luminance() > 0.5f
+    val accent = MaterialTheme.colorScheme.primary
+    val backdrop = LocalBackdrop.current
+    val liquidBackdrop = backdrop?.takeIf {
+        LocalGlassStyle.current == AppStyle.LIQUID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    }
+    val count = labels.size
+    val index = selected.coerceIn(0, count - 1)
+    val shape = RoundedCornerShape(50)
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+
+    var barWidthPx by remember { mutableFloatStateOf(0f) }
+    val padPx = with(density) { TAB_PAD.toPx() }
+    val segWidthPx = ((barWidthPx - padPx * 2f) / count).coerceAtLeast(1f)
+    val segWidthDp = with(density) { segWidthPx.toDp() }
+    val swipeThresholdPx = with(density) { 24.dp.toPx() }
+
+    val drag = remember {
+        SegDragState(
+            scope = scope,
+            initial = index.toFloat(),
+            range = 0f..(count - 1).coerceAtLeast(1).toFloat(),
+        )
+    }
+    val currentIndex by rememberUpdatedState(index)
+    val currentSelect by rememberUpdatedState(onSelect)
+
+    LaunchedEffect(drag) {
+        snapshotFlow { currentIndex }.collectLatest { idx ->
+            if (abs(drag.targetValue - idx) > 0.0001f) drag.animateToValue(idx.toFloat())
+        }
+    }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .glassBackground(RoundedCornerShape(50), elevation = elevation)
-            .padding(4.dp),
+            .height(TAB_HEIGHT + TAB_PAD * 2)
+            .onGloballyPositioned { coords ->
+                val w = coords.size.width.toFloat()
+                if (w > 0f) barWidthPx = w
+            }
+            .glassBackground(shape, elevation = elevation),
     ) {
-        labels.forEachIndexed { index, label ->
-            val isSelected = index == selected
+        Box(modifier = Modifier.fillMaxSize().padding(TAB_PAD)) {
+            // 1) 选中胶囊：跟随 value；按压缩放 + 速度驱动的液体拉伸 / 压扁
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(50))
-                    .focusRing(RoundedCornerShape(50), 1.dp)
-                    .background(if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent)
-                    .clickable { onSelect(index) }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                    .offset { IntOffset((drag.value.value * segWidthPx).roundToInt().coerceAtLeast(0), 0) }
+                    .size(width = segWidthDp, height = TAB_HEIGHT)
+                    .graphicsLayer {
+                        val p = drag.press.value
+                        val v = drag.velocity.value / 10f
+                        val base = 1f + 0.06f * p
+                        scaleX = base / (1f - (v * 0.6f).coerceIn(-0.2f, 0.2f))
+                        scaleY = base * (1f - (v * 0.2f).coerceIn(-0.2f, 0.2f))
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                    }
+                    .clip(shape)
+                    .then(
+                        if (liquidBackdrop != null) {
+                            Modifier.drawBackdrop(
+                                backdrop = liquidBackdrop,
+                                shape = { shape },
+                                effects = {
+                                    vibrancy()
+                                    blur(radius = 4.dp.toPx())
+                                    val p = drag.press.value
+                                    if (p > 0.01f) {
+                                        lens(
+                                            refractionHeight = 8.dp.toPx() * p,
+                                            refractionAmount = 12.dp.toPx() * p,
+                                            depthEffect = true,
+                                            chromaticAberration = true,
+                                        )
+                                    }
+                                },
+                                highlight = { Highlight(alpha = drag.press.value * (if (dark) 0.5f else 0.85f)) },
+                                shadow = null,
+                                innerShadow = {
+                                    val p = drag.press.value
+                                    InnerShadow(
+                                        radius = 8.dp * p,
+                                        color = Color.Black.copy(alpha = 0.15f),
+                                        alpha = p,
+                                    )
+                                },
+                                onDrawSurface = {
+                                    val p = drag.press.value
+                                    drawRect(if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.46f))
+                                    drawRect(accent.copy(alpha = 0.14f + 0.08f * p))
+                                    drawRect(
+                                        color = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f),
+                                        alpha = 1f - p,
+                                    )
+                                    drawRect(Color.Black.copy(alpha = 0.03f * p))
+                                },
+                            )
+                        } else {
+                            Modifier.background(MaterialTheme.colorScheme.surface, shape)
+                        },
+                    ),
+            )
+
+            // 2) 分段文字（选中项主题色 / 未选中次要墨色）
+            Row(modifier = Modifier.fillMaxSize()) {
+                labels.forEachIndexed { i, label ->
+                    SegTabLabel(
+                        label = label,
+                        selected = i == index,
+                        accent = accent,
+                        onClick = { currentSelect(i) },
+                    )
+                }
+            }
+
+            // 3) 透明手势层：按在胶囊上拖动；按在其它分段上轻点选中 / 横滑切相邻
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(count) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            if (segWidthPx <= 0f) return@awaitEachGesture
+                            val downX = down.position.x
+                            val pillCenterX = (drag.value.value + 0.5f) * segWidthPx
+                            val onPill = abs(downX - pillCenterX) <= segWidthPx * 0.62f
+                            val downTab = ((downX / segWidthPx) - 0.5f).roundToInt().coerceIn(0, count - 1)
+
+                            if (onPill && count > 1) {
+                                drag.press()
+                                var dragging = false
+                                var totalDx = 0f
+                                var lastX = downX
+                                var hapticAt = drag.value.value.roundToInt()
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    val dx = change.position.x - lastX
+                                    lastX = change.position.x
+                                    totalDx += dx
+                                    if (!dragging && abs(totalDx) >= viewConfiguration.touchSlop) dragging = true
+                                    if (dragging) {
+                                        change.consume()
+                                        drag.dragBy(dx / segWidthPx)
+                                        val nearest = drag.value.value.roundToInt()
+                                        if (nearest != hapticAt) {
+                                            hapticAt = nearest
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                    }
+                                }
+                                if (dragging) {
+                                    val target = drag.targetValue.roundToInt().coerceIn(0, count - 1)
+                                    if (target != currentIndex) currentSelect(target)
+                                    drag.animateToValue(target.toFloat())
+                                } else {
+                                    drag.release()
+                                }
+                            } else {
+                                var totalDx = 0f
+                                var lastX = downX
+                                var swiping = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    val dx = change.position.x - lastX
+                                    lastX = change.position.x
+                                    totalDx += dx
+                                    if (!swiping && abs(totalDx) >= swipeThresholdPx) swiping = true
+                                    if (swiping) change.consume()
+                                }
+                                if (swiping && count > 1) {
+                                    val next = (currentIndex + if (totalDx < 0f) 1 else -1).coerceIn(0, count - 1)
+                                    if (next != currentIndex) currentSelect(next)
+                                } else if (abs(totalDx) < viewConfiguration.touchSlop && downTab != currentIndex) {
+                                    currentSelect(downTab)
+                                }
+                            }
+                        }
+                    },
+            )
+        }
+    }
+}
+
+/** 分段条的高度 / 内边距 / 圆角半径常量。 */
+private val TAB_HEIGHT: Dp = 36.dp
+private val TAB_PAD: Dp = 4.dp
+
+@Composable
+private fun RowScope.SegTabLabel(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    val tint by animateColorAsState(
+        targetValue = if (selected) accent else LocalGlassColors.current.inkSecondary,
+        animationSpec = tween(220),
+        label = "seg-tint",
+    )
+    Box(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .focusRing(RoundedCornerShape(50), 1.dp)
+            // 指针事件由上层透明手势层统一处理；这里的 clickable 保留遥控器 / 键盘焦点与无障碍语义
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * 分段条滑块的拖拽状态（[LiquidNavBar] 的 NavBarDragState 精简版）：
+ * - `value`：连续位置（分段索引），spring(1f, 1000f) 临界阻尼跟随目标，落点不过冲；
+ * - `dragBy`：增量加到「目标值」上再动画，连续拖动不丢增量；
+ * - `velocity`：[VelocityTracker] 采样的速度（分段/s），spring(0.5f, 300f) 平滑，用来做液体形变；
+ * - `press`：按下拉到 1、松手等 `value` 进入目标 2.5% 范围后才收回。
+ */
+private class SegDragState(
+    private val scope: CoroutineScope,
+    initial: Float,
+    private val range: ClosedRange<Float>,
+) {
+    private val valueSpec = spring<Float>(dampingRatio = 1f, stiffness = 1000f, visibilityThreshold = 0.001f)
+    private val velocitySpec = spring<Float>(dampingRatio = 0.5f, stiffness = 300f, visibilityThreshold = 0.01f)
+    private val pressSpec = spring<Float>(dampingRatio = 1f, stiffness = 1000f, visibilityThreshold = 0.001f)
+
+    val value = Animatable(initial, 0.001f)
+    val velocity = Animatable(0f, 5f)
+    val press = Animatable(0f, 0.001f)
+
+    var targetValue: Float = initial
+        private set
+
+    private val mutex = MutatorMutex()
+    private val velocityTracker = VelocityTracker()
+
+    fun press() {
+        velocityTracker.resetTracking()
+        scope.launch { press.animateTo(1f, pressSpec) }
+    }
+
+    fun release() {
+        scope.launch {
+            withFrameNanos { }
+            if (value.value != value.targetValue) {
+                val threshold = (range.endInclusive - range.start) * 0.025f
+                snapshotFlow { value.value }
+                    .filter { abs(it - value.targetValue) < threshold }
+                    .first()
+            }
+            press.animateTo(0f, pressSpec)
+        }
+    }
+
+    fun dragBy(deltaTabs: Float) {
+        val target = (targetValue + deltaTabs).coerceIn(range)
+        targetValue = target
+        scope.launch { value.animateTo(target, valueSpec) { updateVelocity() } }
+    }
+
+    fun animateToValue(target: Float) {
+        val t = target.coerceIn(range)
+        targetValue = t
+        scope.launch {
+            mutex.mutate {
+                press()
+                launch { value.animateTo(t, valueSpec) }
+                if (velocity.value != 0f) launch { velocity.animateTo(0f, velocitySpec) }
+                release()
             }
         }
+    }
+
+    private fun updateVelocity() {
+        velocityTracker.addPosition(System.currentTimeMillis(), Offset(value.value, 0f))
+        val span = (range.endInclusive - range.start).coerceAtLeast(1f)
+        val targetVelocity = velocityTracker.calculateVelocity().x / span
+        scope.launch { velocity.animateTo(targetVelocity, velocitySpec) }
     }
 }
 

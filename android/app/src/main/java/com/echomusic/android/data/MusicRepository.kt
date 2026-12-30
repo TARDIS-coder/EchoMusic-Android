@@ -3,8 +3,12 @@ package com.echomusic.android.data
 import com.echomusic.android.BuildConfig
 import com.echomusic.android.core.AppUpdate
 import com.echomusic.android.core.UpdateCheckResult
+import com.echomusic.android.core.UpdateInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** 业务数据入口：聚合接口调用，供 UI 与播放服务使用。 */
@@ -138,17 +142,73 @@ class MusicRepository(private val api: KugouApi) {
     // ---------- 应用更新 ----------
 
     /**
-     * 检查更新（1.18.0）：依次尝试 [AppUpdate.UPDATE_URLS] 的每个源（单源 8 秒超时），
-     * 第一个能解析出清单的源定结论，全失败 → [UpdateCheckResult.Failed]。
+     * 检查更新（1.21.0 提速）：并发拉取 [AppUpdate.UPDATE_URLS] 的每个源（单源请求 3/4/5 秒超时、可取消），
+     * 谁先回来先看谁的结论：
+     * - 一旦有源给出 **比当前版本新** 的清单 → 立刻采用、取消其余请求（不必等最慢的源）；
+     * - 只收到「已是最新 / 旧清单」时，给其它源 [settleMs] 的宽限（怕 jsDelivr 缓存旧清单误报），
+     *   宽限内有更新的立刻返回；或已有 [AGREE_COUNT] 个源给出可用清单时直接收尾；
+     * - 一个可用清单都没有 → [UpdateCheckResult.Failed]。
      */
     suspend fun checkUpdate(
         urls: List<String> = AppUpdate.UPDATE_URLS,
         currentCode: Int = BuildConfig.VERSION_CODE,
+        settleMs: Long = 1_000L,
     ): UpdateCheckResult = coroutineScope {
-        val responses = urls.map { url ->
-            async { withTimeoutOrNull(8_000L) { runCatching { api.fetchText(url) }.getOrNull() } }
-        }.map { it.await() }
-        AppUpdate.decideAll(responses, currentCode)
+        val inbox = Channel<Fetched>(Channel.UNLIMITED)
+        val jobs = urls.map { url ->
+            launch {
+                val raw = try {
+                    api.fetchText(url)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                inbox.trySend(Fetched(raw))
+            }
+        }
+        var best: UpdateInfo? = null
+        var usable = 0
+        var received = 0
+        var graceEnd = 0L
+        try {
+            while (received < urls.size) {
+                val item: Fetched = if (graceEnd > 0L) {
+                    val left = graceEnd - System.currentTimeMillis()
+                    if (left <= 0L) break
+                    withTimeoutOrNull(left) { inbox.receive() } ?: break
+                } else {
+                    inbox.receive()
+                }
+                received++
+                val info = AppUpdate.parse(item.raw ?: continue) ?: continue
+                usable++
+                if (best == null || info.versionCode > best!!.versionCode) best = info
+                val cur = best
+                if (cur != null && AppUpdate.isNewer(cur.versionCode, currentCode)) {
+                    return@coroutineScope UpdateCheckResult.Available(cur)
+                }
+                if (usable >= AGREE_COUNT) break
+                if (graceEnd == 0L) graceEnd = System.currentTimeMillis() + settleMs
+            }
+            val b = best
+            when {
+                b == null -> UpdateCheckResult.Failed()
+                AppUpdate.isNewer(b.versionCode, currentCode) -> UpdateCheckResult.Available(b)
+                else -> UpdateCheckResult.UpToDate(current = currentCode, latest = b.versionCode)
+            }
+        } finally {
+            jobs.forEach { it.cancel() }
+            inbox.close()
+        }
+    }
+
+    /** 单个更新源的拉取结果（`raw == null` 表示该源失败/超时）。 */
+    private data class Fetched(val raw: String?)
+
+    private companion object {
+        /** 有多少个源都给出可用清单（且都说不比当前新）就可以直接收尾，不再等其它源。 */
+        const val AGREE_COUNT = 3
     }
 
     suspend fun songDetail(song: Song): SongDetail = api.songDetail(song)

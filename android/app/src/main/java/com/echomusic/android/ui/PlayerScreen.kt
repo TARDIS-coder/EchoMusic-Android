@@ -191,7 +191,7 @@ import kotlin.math.sin
  *    KRC 逐字行按进度扫色，换行时上下滑动；点击展开全屏歌词，无歌词时点击打开歌词选项）；
  * 5. 进度条：自绘 4dp 轨道 + 渐变已播条 + 流光扫过 + 白色圆点（拖动放大），支持点按 / 拖动定位；
  * 6. 工具行：收藏 / 评论 / 音效 / 音量 / 分享 / 队列，每个都是玻璃圆钮；
- * 7. 控制行：随机 + 循环模式 / 上一首 / 圆形渐变主按钮（播放时外圈涟漪）/ 下一首 / 倍速玻璃胶囊；
+ * 7. 控制行：播放顺序玻璃胶囊（循环 / 单曲 / 顺序 / 随机 四态合一）/ 上一首 / 圆形渐变主按钮（播放时外圈涟漪）/ 下一首 / 倍速玻璃胶囊；
  * 8. 底部提示：「滑动封面切歌 · 点小歌词看全屏」；
  * 9. 全屏歌词层：对全局背景做大半径模糊 + 渐变 scrim 的磨砂玻璃底，居中歌词列表（当前行放大 1.24 倍
  *    并带主题色下划短条与背光、相邻行逐级变淡、上下边缘渐隐、KRC 逐字渐变扫色、点行可跳转），
@@ -1398,38 +1398,7 @@ private fun PlayerControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .focusRing(CircleShape)
-                    .clickable { playback.toggleShuffle() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Shuffle,
-                    contentDescription = "随机播放",
-                    tint = if (state.shuffle) p.accent else p.ink2,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .focusRing(CircleShape)
-                    .clickable { playback.toggleRepeat() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    contentDescription = "循环模式",
-                    tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) p.ink2 else p.accent,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
+        PlayModeChip(state = state, p = p, onCycle = { playback.cyclePlayMode() })
         Box(
             modifier = Modifier
                 .size(48.dp)
@@ -1577,6 +1546,66 @@ private fun SpeedChip(speed: Float, p: PlayerPalette, onCycle: () -> Unit) {
                 style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = p.ink2),
                 maxLines = 1,
             )
+        }
+    }
+}
+
+/** 播放顺序（随机 + 循环合并后的四种状态）。 */
+private enum class PlayOrder(val label: String, val icon: ImageVector) {
+    ListLoop("循环", Icons.Rounded.Repeat),
+    Single("单曲", Icons.Rounded.RepeatOne),
+    Order("顺序", Icons.Rounded.Repeat),
+    Shuffle("随机", Icons.Rounded.Shuffle),
+}
+
+/**
+ * 播放顺序胶囊（2.0.2）：把原来的「随机」与「循环模式」两个小圆钮融合为一枚玻璃胶囊，
+ * 点一下按 循环 → 单曲 → 顺序 → 随机 轮换，图标 + 文字一起切换，与右侧倍速胶囊同高同样式。
+ */
+@Composable
+private fun PlayModeChip(state: PlayerUiState, p: PlayerPalette, onCycle: () -> Unit) {
+    val mode = when {
+        state.shuffle -> PlayOrder.Shuffle
+        state.repeatMode == Player.REPEAT_MODE_ONE -> PlayOrder.Single
+        state.repeatMode == Player.REPEAT_MODE_OFF -> PlayOrder.Order
+        else -> PlayOrder.ListLoop
+    }
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = Modifier
+            .height(26.dp)
+            .widthIn(min = 58.dp)
+            .glass(shape = shape, light = true, elevation = 2.dp)
+            .focusRing(shape)
+            .clickable(onClick = onCycle)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = mode,
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(initialScale = 0.8f)) togetherWith
+                    (fadeOut(tween(140)) + scaleOut(targetScale = 0.8f))
+            },
+            label = "play-mode",
+        ) { m ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = m.icon,
+                    contentDescription = "播放顺序：${m.label}",
+                    tint = if (m == PlayOrder.Order) p.ink2 else p.accent,
+                    modifier = Modifier.size(13.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = m.label,
+                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = p.ink2),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

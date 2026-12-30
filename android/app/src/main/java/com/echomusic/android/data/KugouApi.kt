@@ -1647,6 +1647,6 @@ class KugouApi(private val client: KugouClient) {
 
     // ==================== 通用 ====================
 
-    /** 拉取任意公开文本（用于应用更新检查的 JSON）。 */
-    suspend fun fetchText(url: String): String = io { client.rawGet(url) }
+    /** 拉取任意公开文本（用于应用更新检查的 JSON）：可取消、短超时的异步 GET。 */
+    suspend fun fetchText(url: String): String = client.rawGetAsync(url)
 }

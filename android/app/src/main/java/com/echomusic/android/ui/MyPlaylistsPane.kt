@@ -44,12 +44,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.core.Format
+import com.echomusic.android.core.PlaylistSort
+import com.echomusic.android.core.applyLocalPlaylistSort
+import com.echomusic.android.core.applyPlaylistSort
 import com.echomusic.android.data.MusicRepository
 import com.echomusic.android.data.Playlist
 import com.echomusic.android.data.PlaylistSource
 import com.echomusic.android.data.Session
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.GlassSortPill
+import com.echomusic.android.ui.components.SortDialog
+import com.echomusic.android.ui.components.SortOption
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.glassBackground
 import kotlinx.coroutines.launch
@@ -78,6 +84,12 @@ fun MyPlaylistsPane(
     var pendingDelete by remember { mutableStateOf<Playlist?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // 展示顺序（与「我的收藏」同一套交互，持久化在 Session：pl_sort / pl_desc）
+    val sort by Session.plSortFlow.collectAsStateWithLifecycle()
+    val desc by Session.plDescFlow.collectAsStateWithLifecycle()
+    var showSort by remember { mutableStateOf(false) }
+    val sortedLocal = remember(localPlaylists, sort, desc) { applyLocalPlaylistSort(localPlaylists, sort, desc) }
+    val sortedKugou = remember(playlists, sort, desc) { applyPlaylistSort(playlists, sort, desc) }
 
     LaunchedEffect(session.loggedIn, session.userid, reload) {
         localPlaylists = Session.localPlaylists()
@@ -103,30 +115,46 @@ fun MyPlaylistsPane(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "playlist-actions") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilledTonalButton(onClick = onOpenImport, shape = RoundedCornerShape(50)) {
-                    Text("导入外部歌单")
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilledTonalButton(onClick = onOpenImport, shape = RoundedCornerShape(50)) {
+                        Text("导入外部歌单")
+                    }
+                    if (session.loggedIn) {
+                        FilledTonalButton(
+                            onClick = {
+                                newPlaylistName = ""
+                                showCreatePlaylist = true
+                            },
+                            shape = RoundedCornerShape(50),
+                        ) {
+                            Text("新建歌单")
+                        }
+                    }
                 }
-                if (session.loggedIn) {
-                    FilledTonalButton(
-                        onClick = {
-                            newPlaylistName = ""
-                            showCreatePlaylist = true
-                        },
-                        shape = RoundedCornerShape(50),
+                if (localPlaylists.isNotEmpty() || playlists.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("新建歌单")
+                        GlassSortPill(
+                            label = sort.label,
+                            descending = desc,
+                            onClick = { showSort = true },
+                        )
                     }
                 }
             }
         }
-        if (localPlaylists.isNotEmpty()) {
-            item(key = "local-label") { GroupLabel("本地歌单 · ${localPlaylists.size}") }
-            items(localPlaylists, key = { it.id }) { lp ->
+        if (sortedLocal.isNotEmpty()) {
+            item(key = "local-label") { GroupLabel("本地歌单 · ${sortedLocal.size}") }
+            items(sortedLocal, key = { it.id }) { lp ->
                 PlaylistRow(
                     name = lp.name,
                     cover = lp.coverUrl,
@@ -208,7 +236,7 @@ fun MyPlaylistsPane(
                         )
                     }
                 }
-                else -> items(playlists, key = { it.id + it.listId }) { p ->
+                else -> items(sortedKugou, key = { it.id + it.listId }) { p ->
                     PlaylistRow(
                         name = p.name,
                         cover = p.coverUrl,
@@ -312,6 +340,18 @@ fun MyPlaylistsPane(
             dismissButton = {
                 TextButton(enabled = !busy, onClick = { pendingDelete = null }) { Text("取消") }
             },
+        )
+    }
+
+    if (showSort) {
+        SortDialog(
+            options = PlaylistSort.entries.map { SortOption(it.label, it.desc) },
+            selected = sort.ordinal,
+            descending = desc,
+            onSelect = { Session.plSort = PlaylistSort.entries[it] },
+            onDescendingChange = { Session.plDesc = it },
+            descendingHint = "在所选排序方式上反向排列（未填创建者的仍排最后）",
+            onDismiss = { showSort = false },
         )
     }
 }
