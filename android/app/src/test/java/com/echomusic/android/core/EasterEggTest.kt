@@ -72,7 +72,7 @@ class EasterEggTest {
         val info = EasterEgg.pushInfo("1.19.0", 25)
         assertEquals("9.9.9", info.versionName)
         assertEquals(999, info.versionCode)
-        assertTrue(info.apkUrl.endsWith("/releases/download/v1.19.0/EchoMusic-Android-1.19.0-release.apk"))
+        assertTrue(info.apkUrl.endsWith("/releases/download/v1.19.0/Frostune-1.19.0-release.apk"))
         assertTrue(info.notes.contains("1.19.0（25）"))
         assertTrue(info.notes.contains("什么新东西都没有"))
         assertEquals(3, info.highlights.size)

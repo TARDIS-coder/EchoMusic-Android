@@ -12,8 +12,8 @@ android {
         applicationId = "com.echomusic.android"
         minSdk = 24
         targetSdk = 35
-        versionCode = 26
-        versionName = "1.20.0"
+        versionCode = 27
+        versionName = "2.0.0"
         vectorDrawables { useSupportLibrary = true }
     }
 

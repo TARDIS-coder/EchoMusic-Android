@@ -47,7 +47,7 @@ object EasterEgg {
             "- 在「检查更新」页连续点击版本卡片 $TAPS_REQUIRED 次就会触发这个彩蛋，卡片还会转 $SPINS 圈",
             "- 想要真正的更新，等作者的下一份 update.json 吧",
         ).joinToString("\n"),
-        apkUrl = "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v$currentName/EchoMusic-Android-$currentName-release.apk",
+        apkUrl = "https://github.com/TARDIS-coder/Frostune/releases/download/v$currentName/Frostune-$currentName-release.apk",
         sizeBytes = 0L,
         publishedAt = "",
     )
