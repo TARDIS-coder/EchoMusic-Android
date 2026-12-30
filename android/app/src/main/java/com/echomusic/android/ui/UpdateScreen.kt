@@ -7,6 +7,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,7 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -82,6 +86,10 @@ import com.echomusic.android.core.EasterEgg
 import com.echomusic.android.core.Format
 import com.echomusic.android.core.UpdateCheckResult
 import com.echomusic.android.core.UpdateInfo
+import com.echomusic.android.core.UpdateProgress
+import com.echomusic.android.data.ApkDownloadState
+import com.echomusic.android.data.ApkDownloader
+import com.echomusic.android.data.ApkInstaller
 import com.echomusic.android.data.MusicRepository
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.GlassPage
@@ -90,9 +98,10 @@ import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.GlassColors
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glassBackground
-import android.content.Intent
-import android.net.Uri
+import android.content.Context
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.Dp
+import java.io.File
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -141,6 +150,8 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    // 应用内更新下载（2.0.3）：进度 / 完成 / 失败都在 ApkDownloader 的单例状态里
+    val download by ApkDownloader.state.collectAsStateWithLifecycle()
     var attempt by remember { mutableIntStateOf(0) }
     var ui by remember { mutableStateOf<UpdateUi>(UpdateUi.Checking) }
     val peel = remember { Animatable(1f) }
@@ -207,19 +218,45 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
                 actionLabel = "重试",
                 onAction = { attempt++ },
             )
-            is UpdateUi.Available -> AvailableView(
+            is UpdateUi.Available -> {
+                val info = cur.info
+                // 只认属于当前展示版本的下载状态（换版本 / 彩蛋 9.9.9 时互不串台）
+                val stateForVersion: ApkDownloadState = when (val d = download) {
+                    is ApkDownloadState.Done ->
+                        if (File(d.path).name == UpdateProgress.fileName(info.versionName)) d else ApkDownloadState.Idle
+                    else -> d
+                }
+                // 下载完成后自动调起系统安装器（每个安装包只自动调一次，失败/缺权限后由按钮手动重试）
+                var autoInstallPath by remember(info.versionName) { mutableStateOf<String?>(null) }
+                LaunchedEffect(stateForVersion) {
+                    val d = stateForVersion
+                    if (d is ApkDownloadState.Done && autoInstallPath != d.path) {
+                        autoInstallPath = d.path
+                        launchApkInstaller(context, playback, d.path)
+                    }
+                }
+                AvailableView(
                 g = g,
-                info = cur.info,
+                info = info,
                 peel = peel,
                 posterVisible = posterVisible,
                 revealed = revealed,
+                downloadState = stateForVersion,
                 onDownload = {
-                    if (cur.info.apkUrl.isBlank()) {
-                        playback.notify("更新源未提供下载地址")
-                    } else {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(cur.info.apkUrl)))
-                        }.onFailure { playback.notify("没有可打开下载链接的浏览器") }
+                    when (val d = stateForVersion) {
+                        is ApkDownloadState.Running -> {
+                            ApkDownloader.cancel()
+                            playback.notify("已取消下载")
+                        }
+                        is ApkDownloadState.Done -> launchApkInstaller(context, playback, d.path)
+                        else -> {
+                            if (info.apkUrl.isBlank()) {
+                                playback.notify("更新源未提供下载地址")
+                            } else {
+                                playback.notify("开始下载 ${info.versionName.ifBlank { "更新" }}…")
+                                ApkDownloader.start(context, info.apkUrl, info.versionName, info.sizeBytes)
+                            }
+                        }
                     }
                 },
                 onCopyLink = {
@@ -234,8 +271,30 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
                 },
                 onLater = onBack,
                 onRecheck = { attempt++ },
-            )
+                )
+            }
         }
+    }
+}
+
+/**
+ * 调起系统安装器（2.0.3）：先检查「安装未知应用」权限；没有权限就跳到系统设置页并提示，
+ * 用户返回后再点「安装更新」即可。安装包不存在时清掉下载状态让按钮回到「重新下载」。
+ */
+private fun launchApkInstaller(context: Context, playback: PlaybackController, path: String) {
+    val file = File(path)
+    if (!file.exists() || file.length() <= 0L) {
+        playback.notify("安装包不存在，请重新下载")
+        ApkDownloader.clearFailure()
+        return
+    }
+    if (!ApkInstaller.canInstall(context)) {
+        playback.notify("请先允许 Frostune 安装应用，返回后再点「安装更新」")
+        ApkInstaller.openInstallPermission(context)
+        return
+    }
+    if (!ApkInstaller.install(context, file)) {
+        playback.notify("无法调起系统安装器")
     }
 }
 
@@ -394,6 +453,66 @@ private fun ctaColors(g: GlassColors): List<Color> {
 
 // ==================== 有新版本：撕页转场 + 新版本区 ====================
 
+/**
+ * 应用内下载进度条（2.0.3）：4dp 玻璃轨道 + 主题色深渐变已下载条；知道总大小时按比例走，
+ * 不知道总大小时来回滑动一段不定长光带。
+ */
+@Composable
+private fun DownloadProgressBar(
+    g: GlassColors,
+    downloaded: Long,
+    total: Long,
+    modifier: Modifier = Modifier,
+) {
+    val fraction = UpdateProgress.percent(downloaded, total)?.let { it / 100f }
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = modifier
+            .height(5.dp)
+            .clip(shape)
+            .background(g.ink.copy(alpha = 0.10f)),
+    ) {
+        if (fraction != null) {
+            val animated by animateFloatAsState(
+                targetValue = fraction.coerceIn(0f, 1f),
+                animationSpec = tween(220),
+                label = "dl-progress",
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(animated.coerceAtLeast(0.02f))
+                    .clip(shape)
+                    .background(Brush.horizontalGradient(ctaColors(g))),
+            )
+        } else {
+            val transition = rememberInfiniteTransition(label = "dl-indeterminate")
+            val phase by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+                label = "dl-phase",
+            )
+            val colors = remember(g) { ctaColors(g) }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val w = size.width
+                        val band = w * 0.36f
+                        val x = (w + band) * phase - band
+                        drawRoundRect(
+                            brush = Brush.horizontalGradient(colors, startX = x, endX = x + band),
+                            topLeft = Offset(x, 0f),
+                            size = Size(band, size.height),
+                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                        )
+                    },
+            )
+        }
+    }
+}
+
 @Composable
 private fun AvailableView(
     g: GlassColors,
@@ -401,6 +520,7 @@ private fun AvailableView(
     peel: Animatable<Float, AnimationVector1D>,
     posterVisible: Boolean,
     revealed: Boolean,
+    downloadState: ApkDownloadState,
     onDownload: () -> Unit,
     onCopyLink: () -> Unit,
     onLater: () -> Unit,
@@ -456,15 +576,59 @@ private fun AvailableView(
                     )
                 }
                 Spacer(Modifier.height(22.dp))
+                val dl = downloadState
+                val primaryLabel = when {
+                    dl is ApkDownloadState.Running -> "下载中 ${UpdateProgress.label(dl.downloaded, dl.total)} · 点击取消"
+                    dl is ApkDownloadState.Done -> "安装更新"
+                    dl is ApkDownloadState.Failed -> "重新下载"
+                    else -> "下载并安装"
+                }
                 PillButton(
                     g = g,
-                    text = "下载并安装",
+                    text = primaryLabel,
                     filled = true,
                     onClick = onDownload,
                     modifier = Modifier
                         .fillMaxWidth()
                         .updateEnter(2, ready = revealed),
                 )
+                // 下载中：细进度条 + 已下载 / 总大小；失败：错误原因
+                if (dl is ApkDownloadState.Running) {
+                    Spacer(Modifier.height(10.dp))
+                    DownloadProgressBar(
+                        g = g,
+                        downloaded = dl.downloaded,
+                        total = dl.total,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .updateEnter(2, ready = revealed),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    val total = dl.total
+                    Text(
+                        text = "正在应用内下载安装包 · 已下载 ${UpdateProgress.mb(dl.downloaded)} MB" +
+                            if (total > 0L) " / ${UpdateProgress.mb(total)} MB" else "",
+                        style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.updateEnter(2, ready = revealed),
+                    )
+                } else if (dl is ApkDownloadState.Done) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "下载完成（${UpdateProgress.mb(dl.size)} MB）· 将调起系统安装器",
+                        style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.updateEnter(2, ready = revealed),
+                    )
+                } else if (dl is ApkDownloadState.Failed) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "下载失败：${dl.message}",
+                        style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.updateEnter(2, ready = revealed),
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier

@@ -79,18 +79,14 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -159,10 +155,10 @@ import com.echomusic.android.player.AudioFx
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.player.PlayerUiState
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.GlassSheet
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.AuroraBlob
 import com.echomusic.android.ui.theme.GlassColors
-import com.echomusic.android.ui.theme.GlassWindow
 import com.echomusic.android.ui.theme.LocalBackdrop
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glass
@@ -193,7 +189,7 @@ import kotlin.math.sin
  * 6. 工具行：收藏 / 评论 / 音效 / 音量 / 分享 / 队列，每个都是玻璃圆钮；
  * 7. 控制行：播放顺序玻璃胶囊（循环 / 单曲 / 顺序 / 随机 四态合一）/ 上一首 / 圆形渐变主按钮（播放时外圈涟漪）/ 下一首 / 倍速玻璃胶囊；
  * 8. 底部提示：「滑动封面切歌 · 点小歌词看全屏」；
- * 9. 全屏歌词层：对全局背景做大半径模糊 + 渐变 scrim 的磨砂玻璃底，居中歌词列表（当前行放大 1.24 倍
+ * 9. 全屏歌词层：对全局背景做大半径模糊 + 透亮渐变 + 漂移主题色柔光的玻璃底（2.0.3 优化），居中歌词列表（当前行放大 1.24 倍
  *    并带主题色下划短条与背光、相邻行逐级变淡、上下边缘渐隐、KRC 逐字渐变扫色、点行可跳转），
  *    顶栏带歌名/歌手与「歌词选项」/收起按钮，底部是极简进度条（可点按 / 拖动定位）。
  *
@@ -475,7 +471,7 @@ fun PlayerScreen(
     }
 
     if (showFx) {
-        FxSheet(p = p, playback = playback, onDismiss = { showFx = false })
+        FxSheet(playback = playback, onDismiss = { showFx = false })
     }
 
     if (showLyricsSheet && song != null) {
@@ -594,7 +590,7 @@ private fun rememberPlayerPalette(): PlayerPalette {
                 accentGrad = listOf(primary, accentB, accentC),
                 playGrad = listOf(primary, accentB),
                 scrim = Color(0xE6141726),
-                scrimGrad = listOf(Color(0xF0141726), Color(0xE3141726), Color(0xF7141726)),
+                scrimGrad = listOf(Color(0xBF141726), Color(0x8C141726), Color(0xCC141726)),
                 sheenAlpha = 0.08f,
                 shadow = Color(0x66000000),
                 track = Color(0x33FFFFFF),
@@ -615,7 +611,7 @@ private fun rememberPlayerPalette(): PlayerPalette {
                 accentGrad = listOf(primary, accentB, accentC),
                 playGrad = listOf(primary, accentB),
                 scrim = Color(0xD9F5F6FA),
-                scrimGrad = listOf(Color(0xEBF5F6FA), Color(0xE0F5F6FA), Color(0xF7F5F6FA)),
+                scrimGrad = listOf(Color(0xD9F5F6FA), Color(0xB8F5F6FA), Color(0xE3F5F6FA)),
                 sheenAlpha = 0.26f,
                 shadow = Color(0x3D222D5A),
                 track = Color(0x1A1E283C),
@@ -1612,6 +1608,111 @@ private fun PlayModeChip(state: PlayerUiState, p: PlayerPalette, onCycle: () -> 
 
 // ==================== 全屏歌词 ====================
 
+/**
+ * 全屏歌词背景（2.0.3 优化）：
+ * - 底层：对全局背景「提饱和 + 大半径模糊（36dp）」做毛玻璃，再叠一层比原先更通透的竖向渐变
+ *   （颜色更淡，让被模糊的渐变与柔光斑透出来，不再是几乎不透明的纯色幕布）；
+ * - 中层：两团主题色渐变柔光（紫 / 粉）缓慢漂移 + 顶部主题色大光晕，让静态毛玻璃有「呼吸」；
+ * - 边缘：顶部与底部各留一段渐隐蒙层，保证顶栏文字与底部进度条可读。
+ * 动画值只在绘制阶段读取，不触发重组。
+ */
+@Composable
+private fun LyricsBackdrop(p: PlayerPalette, modifier: Modifier = Modifier) {
+    val backdrop = LocalBackdrop.current
+    val transition = rememberInfiniteTransition(label = "lyrics-backdrop")
+    val t1 = transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(19000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "lyrics-blob1",
+    )
+    val t2 = transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(24000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "lyrics-blob2",
+    )
+    Box(modifier = modifier) {
+        if (backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { RectangleShape },
+                        effects = {
+                            colorControls(saturation = 1.45f, brightness = 1.03f)
+                            blur(radius = 36.dp.toPx())
+                        },
+                        onDrawSurface = { drawRect(Brush.verticalGradient(p.scrimGrad)) },
+                    ),
+            )
+        } else {
+            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(p.scrimGrad)))
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val w = size.width
+                    val h = size.height
+                    val r = minOf(w, h)
+                    // 顶部主题色光晕
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                p.accentGrad[0].copy(alpha = if (p.dark) 0.30f else 0.20f),
+                                Color.Transparent,
+                            ),
+                            center = Offset(w * 0.5f, -h * 0.03f),
+                            radius = h * 0.62f,
+                        ),
+                    )
+                    // 漂移柔光 1（紫）
+                    val c1 = Offset(w * (0.14f + 0.22f * t1.value), h * (0.30f + 0.10f * t1.value))
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                p.accentGrad[1].copy(alpha = if (p.dark) 0.26f else 0.15f),
+                                p.accentGrad[1].copy(alpha = if (p.dark) 0.10f else 0.06f),
+                                Color.Transparent,
+                            ),
+                            center = c1,
+                            radius = r * 0.92f,
+                        ),
+                        radius = r * 0.92f,
+                        center = c1,
+                    )
+                    // 漂移柔光 2（粉）
+                    val c2 = Offset(w * (0.88f - 0.20f * t2.value), h * (0.74f - 0.10f * t2.value))
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                p.accentGrad[2].copy(alpha = if (p.dark) 0.24f else 0.13f),
+                                p.accentGrad[2].copy(alpha = if (p.dark) 0.08f else 0.04f),
+                                Color.Transparent,
+                            ),
+                            center = c2,
+                            radius = r * 0.82f,
+                        ),
+                        radius = r * 0.82f,
+                        center = c2,
+                    )
+                    // 上下渐隐：顶栏 / 底部进度条区域压一点，保证文字可读
+                    val edge = if (p.dark) Color(0xCC141726) else Color(0xCCF5F6FA)
+                    val edgeSoft = if (p.dark) Color(0x99141726) else Color(0x99F5F6FA)
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to edge,
+                            0.10f to edgeSoft,
+                            0.30f to Color.Transparent,
+                            0.80f to Color.Transparent,
+                            1f to edge,
+                        ),
+                    )
+                },
+        )
+    }
+}
+
 @Composable
 private fun ImmersiveLyrics(
     song: Song,
@@ -1625,49 +1726,9 @@ private fun ImmersiveLyrics(
     onExit: () -> Unit,
     onLyricsOptions: () -> Unit,
 ) {
-    val backdrop = LocalBackdrop.current
     Box(modifier = Modifier.fillMaxSize()) {
-        // 1. 磨砂玻璃底：对全局背景做 提饱和 + 大半径模糊 + 渐变 scrim（与 App 其它页面同一套外观）
-        if (backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { RectangleShape },
-                        effects = {
-                            colorControls(saturation = 1.25f)
-                            blur(radius = 28.dp.toPx())
-                        },
-                        onDrawSurface = { drawRect(Brush.verticalGradient(p.scrimGrad)) },
-                    ),
-            )
-        } else {
-            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(p.scrimGrad)))
-        }
-        // 2. 装饰光：顶部主题色柔光 + 底部压暗（中央由列表区自己画「当前行背光」）
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(p.accent.copy(alpha = 0.14f), Color.Transparent),
-                            center = Offset(size.width * 0.5f, -size.height * 0.02f),
-                            radius = size.height * 0.55f,
-                        ),
-                    )
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Transparent,
-                                Color.Black.copy(alpha = if (p.dark) 0.32f else 0.05f),
-                            ),
-                        ),
-                    )
-                },
-        )
+        // 1+2. 背景：毛玻璃（提饱和 + 36dp 模糊）+ 更通透的渐变 + 两团漂移的主题色柔光 + 上下渐隐
+        LyricsBackdrop(p = p, modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -2082,7 +2143,6 @@ private fun LyricSeekStrip(
 // ==================== 弹层 ====================
 
 /** 音量面板：应用内音量（与系统媒体音量相乘生效）。 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VolumeSheet(
     volume: Float,
@@ -2091,19 +2151,11 @@ private fun VolumeSheet(
     onDismiss: () -> Unit,
 ) {
     val g = p.g
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = g.glassBgStrong,
-        contentColor = g.ink,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = g.inkSecondary.copy(alpha = 0.35f)) },
-    ) {
+    GlassSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(horizontal = 20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -2138,35 +2190,22 @@ private fun VolumeSheet(
     }
 }
 
-/** 音效面板：复用设置页的「音频增强 + 输出设备」分组。 */
-@OptIn(ExperimentalMaterial3Api::class)
+/** 音效面板：复用设置页的「音频增强 + 输出设备」分组；外壳走统一的 [GlassSheet]。 */
 @Composable
-private fun FxSheet(p: PlayerPalette, playback: PlaybackController, onDismiss: () -> Unit) {
-    val g = p.g
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = g.glassBgStrong,
-        contentColor = g.ink,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = g.inkSecondary.copy(alpha = 0.35f)) },
-    ) {
-        GlassWindow {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 28.dp),
-            ) {
-                AudioFxSettingsSection(playback)
-            }
+private fun FxSheet(playback: PlaybackController, onDismiss: () -> Unit) {
+    GlassSheet(onDismiss = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
+            AudioFxSettingsSection(playback)
         }
     }
 }
 
-/** 歌词选项面板：当前版本、候选切换、手动搜索、正则过滤。 */
-@OptIn(ExperimentalMaterial3Api::class)
+/** 歌词选项面板：当前版本、候选切换、手动搜索、正则过滤；外壳走统一的 [GlassSheet]。 */
 @Composable
 private fun LyricsSheet(
     song: Song,
@@ -2181,21 +2220,13 @@ private fun LyricsSheet(
     onDismiss: () -> Unit,
 ) {
     val g = LocalGlassColors.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var keyword by remember { mutableStateOf(listOf(song.name, song.singer).filter { it.isNotBlank() }.joinToString(" ")) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = g.glassBgStrong,
-        contentColor = g.ink,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = g.inkSecondary.copy(alpha = 0.35f)) },
-    ) {
+    GlassSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(horizontal = 20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

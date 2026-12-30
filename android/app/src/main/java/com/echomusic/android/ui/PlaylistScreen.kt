@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,8 +43,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.EchoApp
 import com.echomusic.android.core.AsyncState
 import com.echomusic.android.core.Format
+import com.echomusic.android.core.PlaylistSongSort
 import com.echomusic.android.core.Share
 import com.echomusic.android.core.ShareText
+import com.echomusic.android.core.applyPlaylistSongs
 import com.echomusic.android.data.PlaylistInfo
 import com.echomusic.android.data.PlaylistSource
 import com.echomusic.android.data.Session
@@ -54,14 +56,20 @@ import com.echomusic.android.data.storageKey
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.ErrorBox
+import com.echomusic.android.ui.components.GlassSortPill
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.SongRow
+import com.echomusic.android.ui.components.SortDialog
+import com.echomusic.android.ui.components.SortOption
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.GlassPage
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import com.echomusic.android.ui.theme.LocalGlassColors
 
 @Composable
 fun PlaylistScreen(
@@ -78,6 +86,13 @@ fun PlaylistScreen(
     var page by remember(source) { mutableIntStateOf(1) }
     var info by remember(source) { mutableStateOf<PlaylistInfo?>(null) }
     var loadingMore by remember(source) { mutableStateOf(false) }
+
+    // 歌单内歌曲的展示顺序（2.0.3，与「我的收藏」同一套排序胶囊，持久化在 Session：pl_song_sort / pl_song_desc）
+    val g = LocalGlassColors.current
+    val songSort by Session.plSongSortFlow.collectAsStateWithLifecycle()
+    val songDesc by Session.plSongDescFlow.collectAsStateWithLifecycle()
+    var showSongSort by remember { mutableStateOf(false) }
+    val shown = remember(songs, songSort, songDesc) { applyPlaylistSongs(songs, songSort, songDesc) }
 
     val scope = rememberCoroutineScope()
     val favorites by playback.favorites.collectAsStateWithLifecycle()
@@ -188,26 +203,47 @@ fun PlaylistScreen(
                                 info = info,
                                 songCount = maxOf(total, songs.size),
                                 resumeTarget = resumeTarget,
-                                onPlayAll = { if (songs.isNotEmpty()) playback.playAll(songs, 0, sourceKey) },
+                                onPlayAll = { if (shown.isNotEmpty()) playback.playAll(shown, 0, sourceKey) },
                                 onResume = {
                                     val target = resumeTarget
                                     if (target != null) {
-                                        val idx = songs.indexOfFirst { it.id == target.first.id }
+                                        val idx = shown.indexOfFirst { it.id == target.first.id }
                                         if (idx >= 0) {
-                                            playback.playAll(songs, idx, sourceKey)
+                                            playback.playAll(shown, idx, sourceKey)
                                             playback.seekTo(target.second)
                                         }
                                     }
                                 },
                             )
                         }
-                        itemsIndexed(songs, key = { i, song -> "$i-${song.id}" }) { i, song ->
+                        if (songs.isNotEmpty()) {
+                            item(key = "playlist-sort-row") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "已加载 ${shown.size} / 共 ${maxOf(total, songs.size)} 首",
+                                        style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    GlassSortPill(
+                                        label = songSort.label,
+                                        descending = songDesc,
+                                        onClick = { showSongSort = true },
+                                    )
+                                }
+                            }
+                        }
+                        itemsIndexed(shown, key = { i, song -> "$i-${song.id}" }) { i, song ->
                             SongRow(
                                 song = song,
                                 index = i + 1,
                                 isPlaying = playerState.current?.id == song.id,
                                 isFavorite = favorites.any { it.id == song.id },
-                                onClick = { playback.playAll(songs, i, sourceKey) },
+                                onClick = { playback.playAll(shown, i, sourceKey) },
                                 onFavorite = { playback.toggleFavorite(song) },
                                 onRemove = if (source is PlaylistSource.UserList &&
                                     Session.token.isNotEmpty() && song.fileId > 0
@@ -254,6 +290,18 @@ fun PlaylistScreen(
                     }
                 }
             }
+    }
+
+    if (showSongSort) {
+        SortDialog(
+            options = PlaylistSongSort.entries.map { SortOption(it.label, it.desc) },
+            selected = songSort.ordinal,
+            descending = songDesc,
+            onSelect = { Session.plSongSort = PlaylistSongSort.entries[it] },
+            onDescendingChange = { Session.plSongDesc = it },
+            descendingHint = "在所选排序方式上反向排列（空歌手 / 空专辑仍排最后）",
+            onDismiss = { showSongSort = false },
+        )
     }
 }
 

@@ -37,6 +37,7 @@ import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
 
 /**
  * 磨砂玻璃主界面的配色令牌（对应参考设计 index.html 里的 :root 变量）。
@@ -209,34 +210,40 @@ private fun Modifier.liquidGlass(
         )
     }
 
-    // 深色主题下白 tint 减半，避免玻璃发灰
+    // 兜底路径（Android 12 / 着色器不可用）：与底栏胶囊同一套 Kyant 效果链 ——
+    // 提饱和 → 模糊 → 镜片折射（带景深 + 边角色散）→ 轮廓高光 → 内阴影 → 薄白 tint → 亮边。
+    // 2.0.3 起小胶囊也不再跳过折射（与底栏一致），tint 更薄更通透。
     val tint = when {
-        strong -> 0.34f
-        light -> 0.12f
-        else -> 0.22f
+        strong -> 0.30f
+        light -> 0.10f
+        else -> 0.18f
     } * if (dark) 0.5f else 1f
     val borderAlpha = if (dark) 0.22f else 0.72f
     val highlightAlpha = if (dark) 0.45f else 0.85f
-    val blurRadius = if (strong) 8.dp else 6.dp
-    val refraction = if (strong) 30.dp else 24.dp
+    val blurRadius = if (strong) 7.dp else 5.dp
+    val refraction = if (strong) 30.dp else 22.dp
     return base.drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
             vibrancy()
             blur(radius = blurRadius.toPx())
-            // 小胶囊（light）只做模糊，省掉一次 RuntimeShader 折射；大卡片才走镜片 + 边角色散
-            if (!light) {
-                lens(
-                    refractionHeight = 14.dp.toPx(),
-                    refractionAmount = refraction.toPx(),
-                    depthEffect = true,
-                    chromaticAberration = strong,
-                )
-            }
+            lens(
+                refractionHeight = 12.dp.toPx(),
+                refractionAmount = refraction.toPx(),
+                depthEffect = true,
+                chromaticAberration = true,
+            )
         },
         highlight = { Highlight(alpha = highlightAlpha) },
         shadow = null,
+        innerShadow = {
+            InnerShadow(
+                radius = if (strong) 14.dp else 10.dp,
+                color = Color.Black.copy(alpha = 0.12f),
+                alpha = if (dark) 0.5f else 0.35f,
+            )
+        },
         onDrawSurface = { drawRect(Color.White.copy(alpha = tint)) },
         onDrawFront = {
             drawShapeBorder(shape, Color.White.copy(alpha = borderAlpha), 1.2.dp.toPx())

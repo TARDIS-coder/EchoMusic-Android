@@ -4,6 +4,7 @@ import com.echomusic.android.data.LocalPlaylist
 import com.echomusic.android.data.Playlist
 import com.echomusic.android.data.Song
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.text.Collator
 import java.util.Locale
@@ -105,5 +106,52 @@ class PlaylistsQueryTest {
         assertEquals(PlaylistSort.DEFAULT, PlaylistSort.fromName(null))
         assertEquals(PlaylistSort.DEFAULT, PlaylistSort.fromName("nope"))
         assertEquals(4, PlaylistSort.entries.size)
+    }
+
+    // ---------- 歌单内歌曲排序（PlaylistSongSort / applyPlaylistSongs） ----------
+
+    private fun song(id: String, name: String, singer: String = "", album: String = "", durationMs: Long = 0L) =
+        Song(id = id, hash = "h-$id", name = name, singer = singer, album = album, durationMs = durationMs)
+
+    private val playlistSongs = listOf(
+        song("s1", "Beta", singer = "Zed", album = "A1", durationMs = 200_000L),
+        song("s2", "alpha", singer = "", album = "", durationMs = 90_000L),
+        song("s3", "Gamma", singer = "Amy", album = "B2", durationMs = 320_000L),
+    )
+
+    private fun List<Song>.songIds() = map { it.id }
+
+    @Test
+    fun playlistSongsDefaultKeepsOrderAndDescendingReverses() {
+        assertEquals(listOf("s1", "s2", "s3"), applyPlaylistSongs(playlistSongs).songIds())
+        assertEquals(listOf("s3", "s2", "s1"), applyPlaylistSongs(playlistSongs, PlaylistSongSort.DEFAULT, true).songIds())
+    }
+
+    @Test
+    fun playlistSongsNameSortIsCaseInsensitive() {
+        assertEquals(listOf("s2", "s1", "s3"), applyPlaylistSongs(playlistSongs, PlaylistSongSort.NAME).songIds())
+        assertEquals(listOf("s3", "s1", "s2"), applyPlaylistSongs(playlistSongs, PlaylistSongSort.NAME, true).songIds())
+    }
+
+    @Test
+    fun playlistSongsDurationSortBothWays() {
+        assertEquals(listOf("s2", "s1", "s3"), applyPlaylistSongs(playlistSongs, PlaylistSongSort.DURATION).songIds())
+        assertEquals(listOf("s3", "s1", "s2"), applyPlaylistSongs(playlistSongs, PlaylistSongSort.DURATION, true).songIds())
+    }
+
+    @Test
+    fun playlistSongsBlankSingerOrAlbumStaysLast() {
+        assertEquals(listOf("s3", "s1", "s2"), applyPlaylistSongs(playlistSongs, PlaylistSongSort.SINGER).songIds())
+        assertEquals(listOf("s1", "s3", "s2"), applyPlaylistSongs(playlistSongs, PlaylistSongSort.SINGER, true).songIds())
+        assertEquals(listOf("s1", "s3", "s2"), applyPlaylistSongs(playlistSongs, PlaylistSongSort.ALBUM).songIds())
+        assertEquals(listOf("s3", "s1", "s2"), applyPlaylistSongs(playlistSongs, PlaylistSongSort.ALBUM, true).songIds())
+    }
+
+    @Test
+    fun playlistSongSortFromNameAndMapping() {
+        assertEquals(PlaylistSongSort.SINGER, PlaylistSongSort.fromName("SINGER"))
+        assertEquals(PlaylistSongSort.DEFAULT, PlaylistSongSort.fromName("unknown"))
+        assertEquals(5, PlaylistSongSort.entries.size)
+        assertTrue(PlaylistSongSort.entries.all { it.toFavoriteSort().name == it.name })
     }
 }

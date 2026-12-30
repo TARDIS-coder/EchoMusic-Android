@@ -36,7 +36,7 @@ sealed interface UpdateCheckResult {
  *
  * 清单放在 GitHub 仓库根目录，[UPDATE_URLS] 里的镜像任一个可达即可；并发拉取后取
  * **versionCode 最大**的那份清单定结论（CDN 有缓存，可能还留着旧清单，不能拿第一个可解析的就下结论）。
- * 只跳浏览器下载，不做应用内安装。
+ * 2.0.3 起下载改走应用内（[com.echomusic.android.data.ApkDownloader]）并交给系统安装器，不再跳浏览器。
  */
 object AppUpdate {
 

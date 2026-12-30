@@ -281,20 +281,24 @@ data class UltraGlassSpec(
 )
 
 // 三档强度：0 = 小胶囊 / 小 chip（light），1 = 普通卡片，2 = 强卡片（strong）。
-private val SaturationLight = floatArrayOf(1.40f, 1.60f, 1.80f)
-private val SaturationDark = floatArrayOf(1.80f, 2.10f, 2.30f)
-// 1.18.0：调低白/黑 tint 覆盖率、略降 rim —— 玻璃更通透，背景的色彩与折射更明显（只改数，不动着色器）
-private val TintAlphaLight = floatArrayOf(0.08f, 0.16f, 0.26f)
-private val TintAlphaDark = floatArrayOf(0.04f, 0.07f, 0.11f)
-private val RimLight = floatArrayOf(0.40f, 0.36f, 0.34f)
-private val RimDark = floatArrayOf(0.24f, 0.22f, 0.20f)
-private val RefractionDp = floatArrayOf(26f, 48f, 60f)
-private val BevelDp = floatArrayOf(12f, 18f, 20f)
-private val Dispersion = floatArrayOf(0f, 2.5f, 4.5f)
-private val RimFrost = floatArrayOf(0.4f, 0.8f, 1.0f)
-private val RimWidthDp = floatArrayOf(1.1f, 1.2f, 1.2f)
-private val FrostSigmaDp = floatArrayOf(1.2f, 2.5f, 3.5f)
-private val FallbackRefractionAmountDp = floatArrayOf(24f, 24f, 30f)
+// 2.0.3：整套参数向液态玻璃底栏（LiquidNavBar 的选中胶囊 / 玻璃条）靠拢 —— 更通透（tint 更低）、
+// 折射更明显（refraction / bevel 更高）、三档都带边角色散、霜化更薄（frostSigma 更低）、
+// 轮廓高光更亮更宽，整体呈现「清透 + 镜片折射」的底栏同款观感。只改数，不动着色器。
+private val SaturationLight = floatArrayOf(1.45f, 1.75f, 2.00f)
+private val SaturationDark = floatArrayOf(1.90f, 2.25f, 2.50f)
+private val TintAlphaLight = floatArrayOf(0.06f, 0.11f, 0.18f)
+private val TintAlphaDark = floatArrayOf(0.03f, 0.05f, 0.08f)
+private val RimLight = floatArrayOf(0.46f, 0.42f, 0.40f)
+private val RimDark = floatArrayOf(0.30f, 0.28f, 0.26f)
+private val RefractionDp = floatArrayOf(30f, 52f, 64f)
+private val BevelDp = floatArrayOf(13f, 19f, 22f)
+private val Dispersion = floatArrayOf(1.0f, 3.0f, 5.0f)
+private val RimFrost = floatArrayOf(0.5f, 0.9f, 1.0f)
+private val RimWidthDp = floatArrayOf(1.2f, 1.3f, 1.3f)
+private val FrostSigmaDp = floatArrayOf(1.0f, 1.9f, 2.8f)
+private val FallbackRefractionAmountDp = floatArrayOf(26f, 26f, 32f)
+// 玻璃整体略提亮（与底栏胶囊白色底层的提亮感一致）
+private const val GlassBrightness = 1.03f
 
 /**
  * 按「强/普通/小胶囊」+「浅色/深色」给出这套着色器的配方。
@@ -312,7 +316,7 @@ fun echoUltraGlassSpec(strong: Boolean, light: Boolean, dark: Boolean): UltraGla
     val spec = UltraGlassSpec(
         tint = Color.White,
         saturation = (if (dark) SaturationDark else SaturationLight)[tier],
-        brightness = 1f,
+        brightness = GlassBrightness,
         tintAlpha = (if (dark) TintAlphaDark else TintAlphaLight)[tier],
         refractionDp = RefractionDp[tier],
         bevelDp = BevelDp[tier],

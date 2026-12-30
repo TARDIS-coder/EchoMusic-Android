@@ -22,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import com.echomusic.android.player.AudioOutputs
 import com.echomusic.android.player.EqPreset
 import com.echomusic.android.player.OutputDevice
 import com.echomusic.android.player.PlaybackController
+import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.seed
 
 private fun formatFreq(hz: Int): String = when {
@@ -217,6 +219,11 @@ private fun FxSliderRow(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onChange,
             valueRange = range,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = LocalGlassColors.current.track,
+            ),
         )
     }
 }

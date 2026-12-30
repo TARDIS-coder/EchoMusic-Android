@@ -3,6 +3,7 @@ package com.echomusic.android.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.echomusic.android.core.FavoriteSort
+import com.echomusic.android.core.PlaylistSongSort
 import com.echomusic.android.core.PlaylistSort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -121,6 +122,14 @@ object Session {
     private val _plDesc = MutableStateFlow(false)
     val plDescFlow: StateFlow<Boolean> = _plDesc.asStateFlow()
 
+    /** 「歌单详情」里歌曲列表的展示顺序（默认 / 歌名 / 歌手 / 专辑 / 时长）。 */
+    private val _plSongSort = MutableStateFlow(PlaylistSongSort.DEFAULT)
+    val plSongSortFlow: StateFlow<PlaylistSongSort> = _plSongSort.asStateFlow()
+
+    /** 「歌单详情」歌曲列表是否倒序排列。 */
+    private val _plSongDesc = MutableStateFlow(false)
+    val plSongDescFlow: StateFlow<Boolean> = _plSongDesc.asStateFlow()
+
     private val _speed = MutableStateFlow(1.0f)
     val speedFlow: StateFlow<Float> = _speed.asStateFlow()
 
@@ -162,6 +171,8 @@ object Session {
         _favDesc.value = prefs.getBoolean("fav_desc", false)
         _plSort.value = PlaylistSort.fromName(prefs.getString("pl_sort", null))
         _plDesc.value = prefs.getBoolean("pl_desc", false)
+        _plSongSort.value = PlaylistSongSort.fromName(prefs.getString("pl_song_sort", null))
+        _plSongDesc.value = prefs.getBoolean("pl_song_desc", false)
         _speed.value = prefs.getFloat("playback_speed", 1.0f).coerceIn(0.5f, 2.0f)
         _fadeEnabled.value = prefs.getBoolean("fade_enabled", true)
         _resumeEnabled.value = prefs.getBoolean("resume_enabled", true)
@@ -293,6 +304,20 @@ object Session {
         set(value) {
             _plDesc.value = value
             prefs.edit().putBoolean("pl_desc", value).apply()
+        }
+
+    var plSongSort: PlaylistSongSort
+        get() = _plSongSort.value
+        set(value) {
+            _plSongSort.value = value
+            prefs.edit().putString("pl_song_sort", value.name).apply()
+        }
+
+    var plSongDesc: Boolean
+        get() = _plSongDesc.value
+        set(value) {
+            _plSongDesc.value = value
+            prefs.edit().putBoolean("pl_song_desc", value).apply()
         }
 
     var playbackSpeed: Float

@@ -64,8 +64,9 @@ class UltraGlassSpecTest {
             val card = echoUltraGlassSpec(strong = false, light = false, dark = dark)
             assertTrue(chip.refractionDp < card.refractionDp)
             assertTrue(chip.bevelDp < card.bevelDp)
-            // 小胶囊不做色散
-            assertEquals(0f, chip.dispersion, 0f)
+            // 2.0.3 起小胶囊也带一点边角色散（向底栏靠拢），但比普通卡片弱
+            assertTrue(chip.dispersion > 0f)
+            assertTrue(chip.dispersion < card.dispersion)
         }
     }
 
@@ -135,7 +136,8 @@ class UltraGlassSpecTest {
         for ((strong, light, dark) in tiers) {
             val s = echoUltraGlassSpec(strong, light, dark)
             assertEquals(Color.White, s.tint)
-            assertEquals(1f, s.brightness, 0f)
+            // 2.0.3 起玻璃整体略提亮（与底栏胶囊的提亮感一致）
+            assertEquals(1.03f, s.brightness, 0f)
             assertEquals(0.17f, s.rimTail, 0f)
             assertEquals(0.38f, s.rimAdded, 0f)
         }

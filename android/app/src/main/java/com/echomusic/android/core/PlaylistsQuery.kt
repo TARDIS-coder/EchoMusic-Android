@@ -2,6 +2,7 @@ package com.echomusic.android.core
 
 import com.echomusic.android.data.LocalPlaylist
 import com.echomusic.android.data.Playlist
+import com.echomusic.android.data.Song
 import java.text.Collator
 import java.util.Locale
 
@@ -105,3 +106,36 @@ private fun comparePlaylistOptionalText(collator: Collator?, a: String, b: Strin
     if (aEmpty) return 0
     return directedText(comparePlaylistText(collator, a, b), descending)
 }
+
+/**
+ * 「歌单详情」里歌曲列表的展示顺序（2.0.3）。与「我的收藏」同一套选项与比较规则，
+ * 只是默认项的描述写成歌单场景；持久化到 Session（prefs 键 `pl_song_sort` / `pl_song_desc`）。
+ */
+enum class PlaylistSongSort(val label: String, val desc: String) {
+    /** 歌单原有顺序。 */
+    DEFAULT("默认", "按歌单里的原有排列顺序"),
+    NAME("歌名", "按歌名拼音 A→Z"),
+    SINGER("歌手", "按歌手拼音 A→Z，未填歌手的排最后"),
+    ALBUM("专辑", "按专辑拼音 A→Z，未填专辑的排最后"),
+    DURATION("时长", "按歌曲时长从短到长");
+
+    /** 映射到 [FavoriteSort] 以复用 [applyFavorites] 的比较规则。 */
+    fun toFavoriteSort(): FavoriteSort = when (this) {
+        DEFAULT -> FavoriteSort.DEFAULT
+        NAME -> FavoriteSort.NAME
+        SINGER -> FavoriteSort.SINGER
+        ALBUM -> FavoriteSort.ALBUM
+        DURATION -> FavoriteSort.DURATION
+    }
+
+    companion object {
+        fun fromName(name: String?): PlaylistSongSort = entries.firstOrNull { it.name == name } ?: DEFAULT
+    }
+}
+
+/** 歌单详情里的歌曲排序（委托 [applyFavorites]，空查询词不做过过滤）。 */
+fun applyPlaylistSongs(
+    list: List<Song>,
+    sort: PlaylistSongSort = PlaylistSongSort.DEFAULT,
+    descending: Boolean = false,
+): List<Song> = applyFavorites(list, query = "", sort = sort.toFavoriteSort(), descending = descending)
