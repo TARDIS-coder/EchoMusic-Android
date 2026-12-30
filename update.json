@@ -1,8 +1,8 @@
 {
-    "versionCode":  23,
-    "versionName":  "1.18.2",
-    "notes":  "- 关于页「检查更新」胶囊的入场动画修好：连壳带字一起淡入，不再只淡文字\n- 检查更新页：旧版本海报改为轻触才撕（不再自动撕开）\n- 检查更新页：海报卡面改为不透明，不再透出下面的新版本卡\n- 检查更新页：撕开后更新内容 / 亮点抢先看 / 按钮改为交错上滑淡入\n- 没有新版本时改为显示当前版本的海报卡与「已是最新版本」",
-    "apkUrl":  "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v1.18.2/EchoMusic-Android-1.18.2-release.apk",
-    "sizeBytes":  17292747,
+    "versionCode":  24,
+    "versionName":  "1.18.3",
+    "notes":  "- 「我的」资料卡背景条加高到 136dp，酷狗账号背景图能多露近一半\n- 检查更新页卡片美化：新版本卡（NEW 徽标 / 渐变版本号 / 元信息标签）\n- 检查更新页卡片美化：海报卡（同心圆环 + 斜向高光）、更新内容卡（图标 + 条数 + 序号 + 分隔线）、亮点卡（水印序号 + 渐变短线）\n- 主按钮改成主题色深渐变胶囊，已是最新加对勾徽标",
+    "apkUrl":  "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v1.18.3/EchoMusic-Android-1.18.3-release.apk",
+    "sizeBytes":  17292743,
     "publishedAt":  "2026-12-30"
 }
