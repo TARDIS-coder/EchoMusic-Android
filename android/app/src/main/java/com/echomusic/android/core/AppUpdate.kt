@@ -34,8 +34,9 @@ sealed interface UpdateCheckResult {
  * `{"versionCode": 21, "versionName": "1.18.0", "notes": "…", "apkUrl": "https://…",
  *   "sizeBytes": 17259979, "publishedAt": "2026-12-30"}`。
  *
- * 清单放在 GitHub 仓库根目录，三个源（jsDelivr CDN / raw.githubusercontent / GitHub Pages）任一个可达即可；
- * 逐个尝试，第一个能解析出清单的源定结论。只跳浏览器下载，不做应用内安装。
+ * 清单放在 GitHub 仓库根目录，[UPDATE_URLS] 里的镜像任一个可达即可；并发拉取后取
+ * **versionCode 最大**的那份清单定结论（CDN 有缓存，可能还留着旧清单，不能拿第一个可解析的就下结论）。
+ * 只跳浏览器下载，不做应用内安装。
  */
 object AppUpdate {
 
@@ -108,11 +109,24 @@ object AppUpdate {
         }
     }
 
-    /** 汇总所有源的响应（按顺序，第一个能解析的源说了算）；全失败 → [UpdateCheckResult.Failed]。 */
+    /**
+     * 汇总所有源的响应：在所有能解析的清单里取 versionCode 最大的那份（相同时靠前的源优先），
+     * 再和 [currentCode] 比较；一个都解析不出来 → [UpdateCheckResult.Failed]。
+     *
+     * 之所以不「第一个可解析的源说了算」：jsDelivr 等 CDN 会缓存旧清单，新版本刚发布时前几个源
+     * 可能还返回旧 versionCode，若直接采用就会误报「已是最新」。
+     */
     fun decideAll(responses: List<String?>, currentCode: Int): UpdateCheckResult {
-        for (raw in responses) {
-            decide(raw, currentCode)?.let { return it }
+        val best = responses.asSequence()
+            .mapNotNull { parse(it ?: return@mapNotNull null) }
+            .fold(null as UpdateInfo?) { acc, cur ->
+                if (acc == null || cur.versionCode > acc.versionCode) cur else acc
+            }
+            ?: return UpdateCheckResult.Failed()
+        return if (isNewer(best.versionCode, currentCode)) {
+            UpdateCheckResult.Available(best)
+        } else {
+            UpdateCheckResult.UpToDate(current = currentCode, latest = best.versionCode)
         }
-        return UpdateCheckResult.Failed()
     }
 }
