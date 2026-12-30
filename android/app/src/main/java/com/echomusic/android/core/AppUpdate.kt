@@ -39,8 +39,17 @@ sealed interface UpdateCheckResult {
  */
 object AppUpdate {
 
-    /** 更新源（按优先顺序）：仓库根目录 `update.json` 的 jsDelivr CDN / raw.githubusercontent / GitHub Pages 三个镜像。 */
+    /**
+     * 更新源（按优先顺序）：仓库根目录 `update.json` 的多个镜像。
+     * 前几条是国内实测可达的 jsDelivr 节点与 GitHub 加速代理（cdn.jsdelivr.net / raw.githubusercontent
+     * 在部分网络下会被重置），最后是官方直连与 GitHub Pages 兜底。
+     */
     val UPDATE_URLS: List<String> = listOf(
+        "https://fastly.jsdelivr.net/gh/TARDIS-coder/EchoMusic-Android@main/update.json",
+        "https://gcore.jsdelivr.net/gh/TARDIS-coder/EchoMusic-Android@main/update.json",
+        "https://jsd.onmicrosoft.cn/gh/TARDIS-coder/EchoMusic-Android@main/update.json",
+        "https://gh-proxy.com/https://raw.githubusercontent.com/TARDIS-coder/EchoMusic-Android/main/update.json",
+        "https://ghproxy.net/https://raw.githubusercontent.com/TARDIS-coder/EchoMusic-Android/main/update.json",
         "https://cdn.jsdelivr.net/gh/TARDIS-coder/EchoMusic-Android@main/update.json",
         "https://raw.githubusercontent.com/TARDIS-coder/EchoMusic-Android/main/update.json",
         "https://tardis-coder.github.io/EchoMusic-Android/update.json",
