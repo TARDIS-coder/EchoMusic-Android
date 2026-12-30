@@ -96,12 +96,15 @@ class AppUpdateTest {
     }
 
     @Test
-    fun decideAllSkipsFailedSourcesAndUsesFirstValidOne() {
-        val valid = """{"versionCode":22,"versionName":"1.19.0"}"""
-        val r = AppUpdate.decideAll(listOf(null, "not json", valid, """{"versionCode":99}"""), currentCode = 21)
-        // 第一个能解析的源说了算（第 4 个不会覆盖）
+    fun decideAllPicksHighestVersionAcrossSources() {
+        val a = """{"versionCode":22,"versionName":"1.19.0"}"""
+        val b = """{"versionCode":99,"versionName":"2.0.0"}"""
+        val r = AppUpdate.decideAll(listOf(null, "not json", a, b), currentCode = 21)
         assertTrue(r is UpdateCheckResult.Available)
-        assertEquals(22, (r as UpdateCheckResult.Available).info.versionCode)
+        assertEquals(99, (r as UpdateCheckResult.Available).info.versionCode)
+        // 顺序不影响结论：最大的那份说了算
+        val r2 = AppUpdate.decideAll(listOf(b, a), currentCode = 21)
+        assertEquals(99, (r2 as UpdateCheckResult.Available).info.versionCode)
     }
 
     @Test
@@ -111,10 +114,16 @@ class AppUpdateTest {
     }
 
     @Test
-    fun decideAllRespectsUpToDateFromFirstValidSource() {
-        val upToDate = """{"versionCode":21,"versionName":"1.18.0"}"""
-        val newer = """{"versionCode":30,"versionName":"1.20.0"}"""
-        val r = AppUpdate.decideAll(listOf(upToDate, newer), currentCode = 21)
-        assertTrue(r is UpdateCheckResult.UpToDate)
+    fun decideAllPrefersFreshManifestOverStaleCache() {
+        // 前面的源（CDN 缓存）还停在当前版本，后面的源已经是新版本 → 不能误报「已是最新」
+        val stale = """{"versionCode":21,"versionName":"1.18.0"}"""
+        val fresh = """{"versionCode":30,"versionName":"1.20.0"}"""
+        val r = AppUpdate.decideAll(listOf(stale, fresh), currentCode = 21)
+        assertTrue(r is UpdateCheckResult.Available)
+        assertEquals(30, (r as UpdateCheckResult.Available).info.versionCode)
+        // 所有源都停在当前版本 → 才是 UpToDate
+        val same = AppUpdate.decideAll(listOf(stale, stale), currentCode = 21)
+        assertTrue(same is UpdateCheckResult.UpToDate)
+        assertEquals(21, (same as UpdateCheckResult.UpToDate).latest)
     }
 }
