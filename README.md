@@ -58,7 +58,7 @@ EchoMusic 的安卓原生版本：一个简约的第三方**酷狗概念版**音
 
 （1.17.0 / 1.16.0 / 1.15.0 / 1.14.0 / 1.13.0 / 1.12.0 / 1.11.0 / 1.10.0 / 1.9.0 / 1.8.3 / 1.8.2 / 1.8.1 / 1.8.0 的包仍保留在 `dist/` 下，方便对比回退。）
 
-`.github/workflows/android.yml` 需要推到 GitHub 后才会真正运行（本地只做了语法与内容检查）。
+`.github/workflows/android.yml` 已推到 GitHub 并实际跑通（run 52712319702：Set up Android SDK → Unit tests → Lint/assemble → Upload APKs 全部 success）。注意不要换回 `android-actions/setup-android@v3`：它的默认包 `tools` 已被新版 cmdline-tools 移除，且 `packages` 输入会被当整串包名，装包必然失败；现在改用 runner 自带 sdkmanager 显式装 `platform-tools / platforms;android-35 / build-tools;35.0.0`。
 
 ## 工程结构
 
