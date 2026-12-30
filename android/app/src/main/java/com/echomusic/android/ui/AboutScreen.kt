@@ -47,15 +47,23 @@ import com.echomusic.android.ui.theme.glassBackground
 import kotlinx.coroutines.delay
 
 /**
+ * 页面 push 进场动画（AppRoot 的 route transitionSpec：280ms 横移 + 220ms 淡入）结束后的等待时间；
+ * 关于页的图标动画要等整页停稳才启动，否则图标会跟着整页位移，看起来不在屏幕正中。
+ */
+private const val PAGE_ENTER_SETTLE_MS = 320L
+
+/**
  * 关于页：应用信息、来源致谢、开源组件与免责声明。
  *
- * 启动动画（1.16.0，1.18.0 修正起始点）：
- * 1. 进入页面时图标先出现在**屏幕（root）正中央**且不可见（等根容器与图标的布局坐标都测到后才启动，
+ * 启动动画（1.16.0，1.18.0 / 1.18.1 修正起始点）：
+ * 1. 等页面 push 进场动画走完（整页 280ms 从右滑入 + 220ms 淡入）后图标才启动——否则整页还在右移，
+ *    图标就算按 root 坐标放在屏幕中心，画出来也会偏右，看起来「没居中」；
+ * 2. 图标先出现在**屏幕（root）正中央**且不可见（等根容器与图标的布局坐标都测到后才启动，
  *    避免先在终点闪一帧）；
- * 2. 约 380ms 原地渐显（带很轻的 0.92→1 放大，不位移）；
- * 3. 约 500ms 从正中央平滑移动到它自己的布局位置（只改 `graphicsLayer` 的 translation，
+ * 3. 约 380ms 原地渐显（带很轻的 0.92→1 放大，不位移）；
+ * 4. 约 500ms 从正中央平滑移动到它自己的布局位置（只改 `graphicsLayer` 的 translation，
  *    不触发布局，滚动位置不受影响）；
- * 4. 到位后（`arrived`）其余 7 个元素才按原来的 `index * 70ms` 交错淡入 + 上滑。
+ * 5. 到位后（`arrived`）其余 8 个元素（含「检查更新」胶囊）按 `index * 70ms` 交错淡入 + 上滑。
  */
 @Composable
 fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
@@ -66,13 +74,17 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
     val move = remember { Animatable(0f) }
     var arrived by remember { mutableStateOf(false) }
     val measured = stageCenter != null && iconCenter != null
-    // 图标从布局位置平移到内容区正中央所需的位移
+    // 图标从布局位置平移到屏幕正中央所需的位移
     val delta = if (measured) stageCenter!! - iconCenter!! else Offset.Zero
 
     LaunchedEffect(measured) {
         if (!measured) return@LaunchedEffect
         stageCenter ?: return@LaunchedEffect
         iconCenter ?: return@LaunchedEffect
+        // 页面 push 进场：280ms 横移 + 220ms 淡入（见 AppRoot 的 route transitionSpec）。
+        // 这期间整页带 graphicsLayer 位移，图标按 root 坐标算出来的「屏幕正中」会被一起带走，
+        // 所以等它结束（320ms 留一点余量）再开始图标动画。
+        delay(PAGE_ENTER_SETTLE_MS)
         // 阶段 1：在正中央原地渐显
         fadeIn.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
         // 阶段 2：从正中央移动到布局位置
@@ -148,13 +160,15 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                 )
                 Spacer(Modifier.height(12.dp))
                 // 1.18.0：关于页直接进「检查更新」页（与 设置 → 关于 → 检查更新 同一入口）
+                // 1.18.1：补上交错入场（之前漏了 enterAnimation，一打开页面它就杵在那里）
                 Row(
                     modifier = Modifier
                         .height(34.dp)
                         .glassBackground(RoundedCornerShape(50), elevation = 6.dp)
                         .focusRing(RoundedCornerShape(50))
                         .clickable(onClick = onOpenUpdate)
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 16.dp)
+                        .enterAnimation(3, ready = arrived),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -170,17 +184,17 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.enterAnimation(3, ready = arrived),
+                    modifier = Modifier.enterAnimation(4, ready = arrived),
                 )
                 Spacer(Modifier.height(22.dp))
 
-                AboutCard("灵感与来源", modifier = Modifier.enterAnimation(4, ready = arrived)) {
+                AboutCard("灵感与来源", modifier = Modifier.enterAnimation(5, ready = arrived)) {
                     AboutLine("EchoMusic 桌面端", "hoowhoami/EchoMusic · GPL-3.0")
                     AboutLine("接口协议参考", "MakcRe/KuGouMusicApi · MIT")
                     AboutLine("播放内核", "AndroidX Media3 / ExoPlayer")
                 }
                 Spacer(Modifier.height(14.dp))
-                AboutCard("开源组件", modifier = Modifier.enterAnimation(5, ready = arrived)) {
+                AboutCard("开源组件", modifier = Modifier.enterAnimation(6, ready = arrived)) {
                     AboutLine("界面", "Jetpack Compose · Material 3")
                     AboutLine("液态玻璃", "Kyant0/AndroidLiquidGlass · Apache-2.0")
                     AboutLine("网络", "OkHttp · org.json")
@@ -188,7 +202,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                     AboutLine("测试", "JUnit 4")
                 }
                 Spacer(Modifier.height(14.dp))
-                AboutCard("免责声明", modifier = Modifier.enterAnimation(6, ready = arrived)) {
+                AboutCard("免责声明", modifier = Modifier.enterAnimation(7, ready = arrived)) {
                     Text(
                         text = "EchoMusic 是非官方的个人学习项目，与酷狗音乐官方无任何关联。" +
                             "所有歌曲、歌词、评论等内容与版权均归酷狗音乐及其权利人所有，本应用不存储、不传播任何音频文件，" +
@@ -202,7 +216,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                     text = "Made with ♥ for music",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.enterAnimation(7, ready = arrived),
+                    modifier = Modifier.enterAnimation(8, ready = arrived),
                 )
                 Spacer(Modifier.height(28.dp))
             }
