@@ -3,6 +3,7 @@ package com.echomusic.android.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -44,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -74,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.echomusic.android.BuildConfig
+import com.echomusic.android.core.EasterEgg
 import com.echomusic.android.core.Format
 import com.echomusic.android.core.UpdateCheckResult
 import com.echomusic.android.core.UpdateInfo
@@ -178,6 +181,17 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
                 g = g,
                 latest = cur.latest,
                 onRecheck = { attempt++ },
+                // 彩蛋：连续点击版本卡片 10 次 → 卡片转完 3 圈后「推送」9.9.9（实际就是当前版本）
+                onEasterEgg = {
+                    scope.launch {
+                        peel.snapTo(0f)
+                        revealed = false
+                        peelRequested = false
+                        ui = UpdateUi.Available(
+                            EasterEgg.pushInfo(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                        )
+                    }
+                },
             )
             is UpdateUi.Failed -> StatusView(
                 g = g,
@@ -838,12 +852,23 @@ private fun posterColors(g: GlassColors): List<Color> {
     return g.aurora.map { lerp(it, deep, 0.52f).copy(alpha = 1f) }
 }
 
-/** 「已是最新」页：一张当前版本的海报卡 + 说明 + 重新检查（1.18.2，替代原来的对勾状态页）。 */
+/**
+ * 「已是最新」页：一张当前版本的海报卡 + 说明 + 重新检查（1.18.2，替代原来的对勾状态页）。
+ *
+ * 1.19.0 彩蛋：连续点击海报卡（版本卡片）10 次（两次间隔 ≤1.5s），卡片原地旋转 3 圈，
+ * 然后由 [onEasterEgg] 切到「发现新版本 9.9.9」——实际上就是当前版本。
+ */
 @Composable
-private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit) {
+private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit, onEasterEgg: () -> Unit) {
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { ready = true }
     val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    // 彩蛋状态：连击计数 / 上次点击时间 / 旋转角度 / 旋转中（旋转期间忽略点击）
+    var taps by remember { mutableIntStateOf(0) }
+    var lastTapAt by remember { mutableLongStateOf(0L) }
+    var spinning by remember { mutableStateOf(false) }
+    val spin = remember { Animatable(0f) }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val cardW = minOf(304.dp, maxWidth - 48.dp)
         val cardH = cardW * 1.414f
@@ -860,7 +885,32 @@ private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit) {
                     .updateEnter(0, ready = ready)
                     .width(cardW)
                     .height(cardH)
-                    .clip(RoundedCornerShape(26.dp)),
+                    .graphicsLayer {
+                        // 旋转 3 圈（0 → 1080°），中段轻微放大一点，像被「转飞」出去
+                        rotationZ = spin.value
+                        val t = (spin.value / EasterEgg.ROTATION_DEGREES).coerceIn(0f, 1f)
+                        val s = 1f + 0.05f * sin(t * PI).toFloat()
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .clip(RoundedCornerShape(26.dp))
+                    .focusRing(RoundedCornerShape(26.dp))
+                    .clickable(enabled = !spinning) {
+                        val now = System.currentTimeMillis()
+                        val (count, hit) = EasterEgg.nextTap(taps, lastTapAt, now)
+                        taps = count
+                        lastTapAt = now
+                        if (hit) {
+                            spinning = true
+                            scope.launch {
+                                spin.animateTo(
+                                    targetValue = EasterEgg.ROTATION_DEGREES,
+                                    animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+                                )
+                                onEasterEgg()
+                            }
+                        }
+                    },
             ) {
                 PosterFace(
                     g = g,
