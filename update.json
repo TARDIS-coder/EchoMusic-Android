@@ -1,8 +1,8 @@
 {
-    "versionCode": 27,
-    "versionName": "2.0.0",
-    "notes": "- 播放页整套界面适配软件外观：背景改为透出全局统一背景，顶栏 / 工具按钮 / 音质胶囊 / 倍速胶囊 / 空态图标全部改用统一的玻璃材质（磨砂玻璃、液态玻璃、深浅色与各主题色自动适配）\n- 全屏歌词重做：磨砂玻璃底，当前行放大加粗并带主题色下划短条与呼吸背光，相邻行逐级变淡、上下边缘渐隐，逐字歌词主题色渐变扫色，点任意一行跳到该时间，底部新增可点按 / 拖动的极简进度条\n- 液态玻璃底栏按 iOS 风格重制：64dp 圆形玻璃条，选中项是主题色玻璃胶囊并带过冲滑动；按住横向拖动胶囊跟手、可连续跨多个 tab，松手吸附最近的 tab，越界时整条 4dp 橡皮筋回弹，每跨一个 tab 给一次触感；按压时整条拉伸、图标放大并浮现按压柔光",
-    "apkUrl": "https://github.com/TARDIS-coder/Frostune/releases/download/v2.0.0/Frostune-2.0.0-release.apk",
-    "sizeBytes": 17341891,
+    "versionCode": 28,
+    "versionName": "2.0.1",
+    "notes": "- 液态玻璃底栏重做拖拽：弹簧跟手更顺滑，速度带出自然的液体拉伸 / 压扁，松手按最近的 tab 精确吸附定位；底栏其它区域横向滑动可切换相邻 tab，按压时胶囊放大、整条玻璃横向拉伸并浮现按压柔光\n- 优化版本卡片的翻转动画：改为带透视的伪 3D 翻转，转到侧面时有明暗变化\n- 修复若干已知问题，提升稳定性",
+    "apkUrl": "https://github.com/TARDIS-coder/Frostune/releases/download/v2.0.1/Frostune-2.0.1-release.apk",
+    "sizeBytes": 17358275,
     "publishedAt": "2026-12-30"
 }

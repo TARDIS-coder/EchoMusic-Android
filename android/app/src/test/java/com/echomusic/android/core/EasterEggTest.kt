@@ -73,8 +73,10 @@ class EasterEggTest {
         assertEquals("9.9.9", info.versionName)
         assertEquals(999, info.versionCode)
         assertTrue(info.apkUrl.endsWith("/releases/download/v1.19.0/Frostune-1.19.0-release.apk"))
-        assertTrue(info.notes.contains("1.19.0（25）"))
-        assertTrue(info.notes.contains("什么新东西都没有"))
+        // 更新说明是普通更新日志，不能暴露这是彩蛋
+        assertTrue(!info.notes.contains("彩蛋"))
+        assertTrue(!info.notes.contains("什么新东西都没有"))
+        assertTrue(info.notes.contains("优化整体流畅度"))
         assertEquals(3, info.highlights.size)
     }
 }

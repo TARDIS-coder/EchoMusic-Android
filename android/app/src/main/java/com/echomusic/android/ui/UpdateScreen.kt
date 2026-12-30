@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -94,6 +95,7 @@ import android.net.Uri
 import androidx.compose.ui.unit.Dp
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
@@ -887,8 +889,9 @@ private fun posterColors(g: GlassColors): List<Color> {
 /**
  * 「已是最新」页：一张当前版本的海报卡 + 说明 + 重新检查（1.18.2，替代原来的对勾状态页）。
  *
- * 1.19.0 彩蛋：连续点击海报卡（版本卡片）10 次（两次间隔 ≤1.5s），卡片原地旋转 3 圈，
- * 然后由 [onEasterEgg] 切到「发现新版本 9.9.9」——实际上就是当前版本。
+ * 1.19.0 彩蛋：连续点击海报卡（版本卡片）10 次（两次间隔 ≤1.5s），卡片做伪 3D 翻转 3 圈
+ * （绕 Y 轴带透视旋转，转到侧面时略暗 + 轻微放大抬起），然后由 [onEasterEgg] 切到
+ * 「发现新版本 9.9.9」——实际上就是当前版本。
  */
 @Composable
 private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit, onEasterEgg: () -> Unit) {
@@ -918,12 +921,18 @@ private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit, onE
                     .width(cardW)
                     .height(cardH)
                     .graphicsLayer {
-                        // 旋转 3 圈（0 → 1080°），中段轻微放大一点，像被「转飞」出去
-                        rotationZ = spin.value
-                        val t = (spin.value / EasterEgg.ROTATION_DEGREES).coerceIn(0f, 1f)
-                        val s = 1f + 0.05f * sin(t * PI).toFloat()
+                        // 伪 3D：绕竖直 Y 轴翻转 3 圈（0 → 1080°），带透视（cameraDistance 收近一点，
+                        // 让卡片转到接近侧面时明显变窄且有近大远小的透视），中段轻微抬起 + 放大，
+                        // 并带一点点 Z 轴摇摆，不是平面打转
+                        val deg = spin.value
+                        val t = (deg / EasterEgg.ROTATION_DEGREES).coerceIn(0f, 1f)
+                        rotationY = deg
+                        rotationZ = 4f * sin(t * PI).toFloat()
+                        cameraDistance = 12f * density
+                        val s = 1f + 0.06f * sin(t * PI).toFloat()
                         scaleX = s
                         scaleY = s
+                        translationY = -6.dp.toPx() * sin(t * PI).toFloat()
                     }
                     .clip(RoundedCornerShape(26.dp))
                     .focusRing(RoundedCornerShape(26.dp))
@@ -950,6 +959,19 @@ private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit, onE
                     versionCode = BuildConfig.VERSION_CODE,
                     hint = "已是最新版本",
                     width = cardW,
+                )
+                // 伪 3D 光影：卡片越接近侧面（|sin(rotationY)| 越大）整体越暗一点，
+                // 像转到背光面；正对屏幕时完全透明，不影响海报原貌
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            val deg = spin.value
+                            val edge = abs(sin(deg * PI / 180.0)).toFloat()
+                            if (edge > 0.01f) {
+                                drawRect(Color.Black.copy(alpha = 0.22f * edge))
+                            }
+                        },
                 )
             }
             Spacer(Modifier.height(18.dp))

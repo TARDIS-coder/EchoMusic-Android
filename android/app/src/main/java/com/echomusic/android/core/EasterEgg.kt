@@ -4,7 +4,7 @@ package com.echomusic.android.core
  * 「检查更新」页的隐藏彩蛋（1.19.0）：
  * 在「已是最新」的版本卡片（海报卡）上**连续点击 10 次**，卡片原地旋转 3 圈，
  * 然后「推送」一个版本号为 [FAKE_VERSION_NAME]（9.9.9）的新版本 —— 实际上它就是当前版本
- * （下载地址指向当前版本的 release APK，更新说明也写明什么新东西都没有）。
+ * （下载地址指向当前版本的 release APK，更新说明写成一份普通更新日志，不暴露这是彩蛋）。
  */
 object EasterEgg {
     /** 连续点击多少次触发。 */
@@ -36,16 +36,16 @@ object EasterEgg {
     }
 
     /**
-     * 彩蛋「推送」的版本清单：版本号 9.9.9 / versionCode 999，
-     * 但下载地址与说明都指向当前版本（[currentName] / [currentCode]）—— 实际上就是当前版本。
+     * 彩蛋「推送」的版本清单：版本号 9.9.9 / versionCode 999，下载地址指向当前版本
+     * （[currentName] / [currentCode]）；更新说明写成一份普通的更新日志，不暴露彩蛋本身。
      */
     fun pushInfo(currentName: String, currentCode: Int): UpdateInfo = UpdateInfo(
         versionCode = FAKE_VERSION_CODE,
         versionName = FAKE_VERSION_NAME,
         notes = listOf(
-            "- 别被骗了：$FAKE_VERSION_NAME 其实就是你正在用的 $currentName（$currentCode），这次更新什么新东西都没有",
-            "- 在「检查更新」页连续点击版本卡片 $TAPS_REQUIRED 次就会触发这个彩蛋，卡片还会转 $SPINS 圈",
-            "- 想要真正的更新，等作者的下一份 update.json 吧",
+            "- 优化整体流畅度，切换页面与滚动歌词更加顺滑",
+            "- 打磨播放页与歌词页的视觉细节，观感更统一",
+            "- 修复若干已知问题，提升稳定性",
         ).joinToString("\n"),
         apkUrl = "https://github.com/TARDIS-coder/Frostune/releases/download/v$currentName/Frostune-$currentName-release.apk",
         sizeBytes = 0L,
