@@ -11,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,9 +31,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,7 +61,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -335,15 +338,22 @@ private fun PillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dark = g.ink.luminance() > 0.5f
     val shape = RoundedCornerShape(50)
-    val bg = if (filled) g.ink else g.ink.copy(alpha = 0f)
-    val fg = if (filled) (if (dark) Color(0xFF12141C) else Color.White) else g.ink
+    // 1.18.3：主按钮改成主题色深渐变胶囊（白字 + 细高光边），次按钮仍是玻璃胶囊
+    val fg = if (filled) Color.White else g.ink
     Box(
         modifier = modifier
-            .height(44.dp)
+            .height(46.dp)
             .clip(shape)
-            .then(if (filled) Modifier.background(bg, shape) else Modifier.glassBackground(shape, elevation = 6.dp))
+            .then(
+                if (filled) {
+                    Modifier
+                        .background(Brush.horizontalGradient(ctaColors(g)), shape)
+                        .border(1.dp, Color.White.copy(alpha = 0.26f), shape)
+                } else {
+                    Modifier.glassBackground(shape, elevation = 6.dp)
+                },
+            )
             .focusRing(shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 26.dp),
@@ -351,6 +361,16 @@ private fun PillButton(
     ) {
         Text(text = text, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg))
     }
+}
+
+/** 主按钮 / 强调文字用的主题色深渐变（aurora 压暗，保证白字对比度）。 */
+private fun ctaColors(g: GlassColors): List<Color> {
+    val deep = Color(0xFF161A2E)
+    return listOf(
+        lerp(g.aurora[0], deep, 0.38f),
+        lerp(g.aurora[1], deep, 0.44f),
+        lerp(g.aurora[2], deep, 0.42f),
+    )
 }
 
 // ==================== 有新版本：撕页转场 + 新版本区 ====================
@@ -445,62 +465,122 @@ private fun AvailableView(
     }
 }
 
-/** 新版本「主视觉」块，尺寸与旧海报完全一致（撕开后原地露出）。 */
+/** 新版本「主视觉」块，尺寸与旧海报完全一致（撕开后原地露出）。1.18.3 重排视觉层次。 */
 @Composable
 private fun HeroBlock(g: GlassColors, info: UpdateInfo, width: Dp, height: Dp) {
+    val shape = RoundedCornerShape(26.dp)
     Box(
         modifier = Modifier
             .width(width)
             .height(height)
-            .glassBackground(RoundedCornerShape(26.dp), strong = true, elevation = 14.dp)
-            .padding(horizontal = 20.dp, vertical = 20.dp),
+            .glassBackground(shape, strong = true, elevation = 14.dp),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = "发现新版本",
-                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = g.inkSecondary),
-            )
-            Spacer(Modifier.height(14.dp))
+        // 右上 / 左下两团主题色柔光，让卡面有层次
+        Box(
+            modifier = Modifier
+                .size(width * 0.78f)
+                .align(Alignment.TopEnd)
+                .offset(x = 30.dp, y = (-26).dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(g.aurora[2].copy(alpha = 0.40f), g.aurora[2].copy(alpha = 0f)),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .size(width * 0.62f)
+                .align(Alignment.BottomStart)
+                .offset(x = (-26).dp, y = 26.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(g.aurora[0].copy(alpha = 0.34f), g.aurora[0].copy(alpha = 0f)),
+                    ),
+                ),
+        )
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 20.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "发现新版本",
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.4.sp,
+                        color = g.inkSecondary,
+                    ),
+                )
+                Spacer(Modifier.weight(1f))
+                // NEW 徽标（主题色深渐变胶囊 + 白字）
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.horizontalGradient(ctaColors(g)))
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = "NEW",
+                        style = TextStyle(
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.1.sp,
+                            color = Color.White,
+                        ),
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
             Text(
                 text = "EchoMusic",
-                style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = g.ink),
+                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = g.ink.copy(alpha = 0.86f)),
             )
+            Spacer(Modifier.height(2.dp))
+            // 版本号用渐变字（主题色深渐变），比纯墨色更有质感
             Text(
                 text = info.versionName.ifBlank { "v${info.versionCode}" },
                 style = TextStyle(
-                    fontSize = 46.sp,
-                    lineHeight = 52.sp,
+                    brush = Brush.linearGradient(ctaColors(g), start = Offset.Zero, end = Offset(520f, 60f)),
+                    fontSize = 48.sp,
+                    lineHeight = 54.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
-                    color = g.ink,
+                    letterSpacing = (-0.8).sp,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             // 一道主题色渐变小横条（对应参考卡片里的大号 logo 下方装饰）
             Box(
                 modifier = Modifier
-                    .width(64.dp)
+                    .width(76.dp)
                     .height(5.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Brush.horizontalGradient(listOf(g.aurora[0], g.aurora[1], g.aurora[2]))),
             )
             Spacer(Modifier.weight(1f))
-            val meta = buildList {
-                if (info.publishedAt.isNotBlank()) add(info.publishedAt)
-                formatSize(info.sizeBytes)?.let { add(it) }
-                add("versionCode ${info.versionCode}")
+            // 元信息改成三枚小玻璃标签：日期 / 包大小 / versionCode
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val meta = buildList {
+                    if (info.publishedAt.isNotBlank()) add(info.publishedAt)
+                    formatSize(info.sizeBytes)?.let { add(it) }
+                    add("code ${info.versionCode}")
+                }
+                meta.forEach { line ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(g.glassBgLight)
+                            .border(1.dp, g.glassBorder.copy(alpha = 0.55f), RoundedCornerShape(50))
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = line,
+                            style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium, color = g.inkSecondary),
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
-            meta.forEach { line ->
-                Text(
-                    text = line,
-                    style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, color = g.inkSecondary),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "新版本已就绪",
@@ -509,15 +589,16 @@ private fun HeroBlock(g: GlassColors, info: UpdateInfo, width: Dp, height: Dp) {
                 Spacer(Modifier.weight(1f))
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
-                        .glassBackground(CircleShape, light = true, elevation = 4.dp),
+                        .size(34.dp)
+                        .glassBackground(CircleShape, light = true, elevation = 4.dp)
+                        .border(1.dp, g.glassBorder.copy(alpha = 0.5f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = null,
                         tint = g.ink,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
@@ -667,6 +748,37 @@ private fun PosterFace(
                     ),
                 ),
         )
+        // 1.18.3 装饰：右上同心圆环 + 左上斜向高光（Canvas 里按尺寸算，卡面更有层次）
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width * 1.02f
+            val cy = size.height * 0.26f
+            drawCircle(
+                color = Color.White.copy(alpha = 0.10f),
+                radius = size.width * 0.46f,
+                center = Offset(cx, cy),
+                style = Stroke(width = size.width * 0.075f),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.06f),
+                radius = size.width * 0.68f,
+                center = Offset(cx, cy),
+                style = Stroke(width = size.width * 0.045f),
+            )
+            val sheen = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(size.width * 0.82f, 0f)
+                lineTo(0f, size.height * 0.58f)
+                close()
+            }
+            drawPath(
+                path = sheen,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0f)),
+                    start = Offset.Zero,
+                    end = Offset(size.width * 0.62f, size.height * 0.48f),
+                ),
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -759,11 +871,30 @@ private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(18.dp))
-            Text(
-                text = "已是最新版本",
-                style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = g.ink),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.updateEnter(1, ready = ready),
-            )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(ctaColors(g))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "已是最新版本",
+                    style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = g.ink),
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "当前版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）" +
@@ -804,116 +935,180 @@ private fun Modifier.updateEnter(index: Int, ready: Boolean, distanceDp: Int = 2
     }
 }
 
-/** 更新内容：把 notes 按行拆成要点；没有说明时给出占位文案。 */
+/** 更新内容：把 notes 按行拆成要点；没有说明时给出占位文案。1.18.3 加标题图标 / 条数胶囊 / 序号 / 分隔线。 */
 @Composable
 private fun NotesCard(g: GlassColors, info: UpdateInfo, modifier: Modifier = Modifier) {
-    GlassPanel(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), elevation = 8.dp) {
-        Text(
-            text = "更新内容",
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = g.ink),
-        )
-        Spacer(Modifier.height(10.dp))
+    GlassPanel(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), elevation = 8.dp) {
         val items = info.highlights
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(ctaColors(g))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "更新内容",
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = g.ink),
+            )
+            Spacer(Modifier.weight(1f))
+            if (items.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(g.glassBgLight)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = "${items.size} 项更新",
+                        style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium, color = g.inkSecondary),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
         if (items.isEmpty()) {
             Text(
                 text = "本次更新没有提供详细说明",
                 style = TextStyle(fontSize = 12.sp, color = g.inkSecondary),
             )
         } else {
-            items.forEachIndexed { index, line ->
+            for (index in items.indices) {
+                val line = items[index]
+                val accent = ctaColors(g)[index % 3]
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    Box(
+                    // 序号（主题色深渐变，浅底上够清楚）
+                    Text(
+                        text = (index + 1).toString().padStart(2, '0'),
+                        style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accent),
                         modifier = Modifier
-                            .padding(top = 6.dp)
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(g.aurora[index % g.aurora.size]),
+                            .padding(top = 3.dp)
+                            .width(22.dp),
                     )
-                    Spacer(Modifier.width(10.dp))
                     Text(
                         text = line,
                         style = TextStyle(fontSize = 12.5.sp, lineHeight = 19.sp, color = g.ink),
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (index != items.lastIndex) Spacer(Modifier.height(8.dp))
+                if (index != items.lastIndex) {
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(color = g.ink.copy(alpha = 0.07f))
+                    Spacer(Modifier.height(10.dp))
+                }
             }
         }
     }
 }
 
-/** 亮点抢先看：把更新说明的前两条做成两张横向预览卡。 */
+/** 亮点抢先看：把更新说明的前两条做成两张横向预览卡。1.18.3 重新排版（大号水印序号 + 渐变短线）。 */
 @Composable
 private fun HighlightsRow(g: GlassColors, highlights: List<String>, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = "亮点抢先看",
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = g.ink),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.verticalGradient(ctaColors(g))),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "亮点抢先看",
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = g.ink),
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             highlights.take(2).forEachIndexed { index, text ->
-                val accent = g.aurora[index % g.aurora.size]
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(112.dp)
-                        .glassBackground(RoundedCornerShape(18.dp), light = true, elevation = 6.dp)
-                        .padding(12.dp),
-                ) {
-                    // 角上的柔光圆斑（主题色）
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .align(Alignment.TopEnd)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(accent.copy(alpha = 0.55f), accent.copy(alpha = 0f)),
-                                ),
-                            ),
-                    )
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Text(
-                            text = "0${index + 1}",
-                            style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accent),
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = text,
-                            style = TextStyle(fontSize = 11.5.sp, lineHeight = 16.sp, color = g.ink),
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                HighlightCard(
+                    g = g,
+                    index = index,
+                    text = text,
+                    modifier = Modifier.weight(1f),
+                )
             }
             // 只有一条亮点时补一张「版本号」小卡，保持两列版式
             if (highlights.size == 1) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(112.dp)
-                        .glassBackground(RoundedCornerShape(18.dp), light = true, elevation = 6.dp)
-                        .padding(12.dp),
-                ) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Text(
-                            text = "02",
-                            style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = g.aurora[1]),
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "版本 ${BuildConfig.VERSION_NAME} 已就绪",
-                            style = TextStyle(fontSize = 11.5.sp, lineHeight = 16.sp, color = g.ink),
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                HighlightCard(
+                    g = g,
+                    index = 1,
+                    text = "版本 ${BuildConfig.VERSION_NAME} 已就绪",
+                    modifier = Modifier.weight(1f),
+                )
             }
+        }
+    }
+}
+
+/** 亮点小卡：主题色柔光斑 + 半透明大号水印序号 + 底部渐变短线。 */
+@Composable
+private fun HighlightCard(g: GlassColors, index: Int, text: String, modifier: Modifier = Modifier) {
+    val accent = g.aurora[index % g.aurora.size]
+    val deep = ctaColors(g)[index % 3]
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier = modifier
+            .height(122.dp)
+            .glassBackground(shape, light = true, elevation = 6.dp)
+            .border(1.dp, g.glassBorder.copy(alpha = 0.45f), shape),
+    ) {
+        // 角上的柔光圆斑（主题色）
+        Box(
+            modifier = Modifier
+                .size(84.dp)
+                .align(Alignment.TopEnd)
+                .background(
+                    Brush.radialGradient(
+                        listOf(accent.copy(alpha = 0.60f), accent.copy(alpha = 0f)),
+                    ),
+                ),
+        )
+        // 大号水印序号
+        Text(
+            text = "0${index + 1}",
+            style = TextStyle(
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                color = deep.copy(alpha = 0.20f),
+            ),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 12.dp, top = 2.dp),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+        ) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = text,
+                style = TextStyle(fontSize = 11.5.sp, lineHeight = 16.sp, color = g.ink),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .width(18.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(deep, accent))),
+            )
         }
     }
 }
