@@ -101,6 +101,7 @@ sealed interface Route {
     data object Account : Route
     data object Settings : Route
     data object About : Route
+    data object Timeline : Route
     data object Update : Route
     data object Import : Route
 }
@@ -256,6 +257,11 @@ fun AppRoot() {
                 Route.About -> AboutScreen(
                     onBack = { pop() },
                     onOpenUpdate = { push(Route.Update) },
+                    onOpenTimeline = { push(Route.Timeline) },
+                )
+                Route.Timeline -> TimelineScreen(
+                    playback = playback,
+                    onBack = { pop() },
                 )
                 Route.Update -> UpdateScreen(
                     playback = playback,

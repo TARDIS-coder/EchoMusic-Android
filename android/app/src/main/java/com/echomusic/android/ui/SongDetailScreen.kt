@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -67,6 +66,7 @@ import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.GlassPage
@@ -350,7 +350,7 @@ fun SongDetailScreen(
     }
 
     if (showPlaylists) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { if (!adding) showPlaylists = false },
             title = { Text("收藏到歌单") },
             text = {

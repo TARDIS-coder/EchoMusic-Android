@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,7 @@ import com.echomusic.android.data.Quality
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.player.PlaybackController
+import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.GlassSegmentedTabs
@@ -457,7 +457,7 @@ internal fun <T> OptionDialog(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

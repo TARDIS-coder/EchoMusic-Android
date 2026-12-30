@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -53,6 +52,7 @@ import com.echomusic.android.data.PlaylistSource
 import com.echomusic.android.data.Session
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.GlassSortPill
 import com.echomusic.android.ui.components.SortDialog
 import com.echomusic.android.ui.components.SortOption
@@ -276,7 +276,7 @@ fun MyPlaylistsPane(
     }
 
     if (showCreatePlaylist) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { if (!busy) showCreatePlaylist = false },
             title = { Text("新建歌单") },
             text = {
@@ -314,7 +314,7 @@ fun MyPlaylistsPane(
     }
 
     pendingDelete?.let { p ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { if (!busy) pendingDelete = null },
             title = { Text("删除歌单") },
             text = { Text("确定删除《${p.name}》吗？自建歌单会被删除，收藏歌单会被取消收藏。") },

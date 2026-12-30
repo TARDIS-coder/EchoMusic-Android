@@ -311,8 +311,7 @@ fun CommentsScreen(song: Song, onBack: () -> Unit) {
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .glassBackground(RoundedCornerShape(14.dp), strong = true),
                 )
             }
         }

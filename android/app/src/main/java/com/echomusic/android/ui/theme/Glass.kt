@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -138,22 +139,30 @@ fun Modifier.glass(
     ) {
         return liquidGlass(backdrop, shape, strong, light, elevation, g)
     }
+    val dark = g.ink.luminance() > 0.5f
     val bg = when {
         strong -> g.glassBgStrong
         light -> g.glassBgLight
         else -> g.glassBg
     }
+    // 质感优化：玻璃面改为「顶高光 → 中部通透 → 底部微暗」的三段纵向渐变，
+    // 描边也换成上亮下暗的渐变亮边（替代原来整圈同亮度的纯色描边），更像一块有厚度的玻璃。
+    val body = Brush.verticalGradient(
+        0f to g.highlight,
+        0.16f to g.highlight.copy(alpha = g.highlight.alpha * 0.28f),
+        0.46f to Color.Transparent,
+        1f to Color.Black.copy(alpha = if (dark) 0.16f else 0.05f),
+    )
+    val rim = Brush.verticalGradient(
+        0f to g.glassBorder,
+        0.55f to g.glassBorder.copy(alpha = g.glassBorder.alpha * 0.7f),
+        1f to g.glassBorder.copy(alpha = g.glassBorder.alpha * 0.42f),
+    )
     return this
         .shadow(elevation = elevation, shape = shape, clip = false, ambientColor = g.shadow, spotColor = g.shadow)
         .background(bg, shape)
-        .background(
-            Brush.verticalGradient(
-                0f to g.highlight,
-                0.22f to Color.Transparent,
-            ),
-            shape,
-        )
-        .border(width = 1.5.dp, color = g.glassBorder, shape = shape)
+        .background(body, shape)
+        .border(width = 1.2.dp, brush = rim, shape = shape)
 }
 
 /**
@@ -244,15 +253,36 @@ private fun Modifier.liquidGlass(
                 alpha = if (dark) 0.5f else 0.35f,
             )
         },
-        onDrawSurface = { drawRect(Color.White.copy(alpha = tint)) },
+        onDrawSurface = {
+            // 薄白 tint 也做成上亮下淡的渐变，避免整块玻璃「一片平白」
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = (tint * 1.35f).coerceAtMost(1f)),
+                    0.45f to Color.White.copy(alpha = tint),
+                    1f to Color.White.copy(alpha = tint * 0.62f),
+                ),
+            )
+        },
         onDrawFront = {
-            drawShapeBorder(shape, Color.White.copy(alpha = borderAlpha), 1.2.dp.toPx())
+            drawShapeBorder(
+                shape = shape,
+                brush = Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = borderAlpha),
+                    0.55f to Color.White.copy(alpha = borderAlpha * 0.7f),
+                    1f to Color.White.copy(alpha = borderAlpha * 0.42f),
+                ),
+                strokeWidth = 1.2.dp.toPx(),
+            )
         },
     )
 }
 
 /** 沿形状描一圈边（液态玻璃的亮边；DrawScope 没有现成的 drawOutline 便捷方法）。 */
 private fun DrawScope.drawShapeBorder(shape: Shape, color: Color, strokeWidth: Float) {
+    drawShapeBorder(shape, SolidColor(color), strokeWidth)
+}
+
+private fun DrawScope.drawShapeBorder(shape: Shape, brush: Brush, strokeWidth: Float) {
     val outline = shape.createOutline(size, layoutDirection, this)
     val path = Path()
     when (outline) {
@@ -260,27 +290,34 @@ private fun DrawScope.drawShapeBorder(shape: Shape, color: Color, strokeWidth: F
         is Outline.Rounded -> path.addRoundRect(outline.roundRect)
         is Outline.Generic -> path.addPath(outline.path)
     }
-    drawPath(path = path, color = color, style = Stroke(width = strokeWidth))
+    drawPath(path = path, brush = brush, style = Stroke(width = strokeWidth))
 }
 
 /**
  * 独立窗口（Dialog / ModalBottomSheet）用的背景层：拿不到主窗口的 `LayerBackdrop`，
- * 这里按当前色板现画一张「三段渐变 + 三块柔光斑」当折射源，尺寸取玻璃卡片自身大小。
+ * 这里现画一张「灰阶渐变 + 两块中性柔光」当折射源，尺寸取玻璃卡片自身大小。
+ *
+ * 注意：这里**不再**使用主题色板（渐变 + 彩色柔光斑只属于主界面背景，由 `GlassBackdrop` 铺，
+ * 见题设「独立配色只可用于背景」）。弹窗的玻璃只折射淡淡的中性明暗，不再自带一套主题色底。
  */
 @Composable
 fun rememberCanvasGlassBackdrop(): Backdrop {
-    val g = LocalGlassColors.current
-    val liquid = LocalGlassStyle.current == AppStyle.LIQUID
-    val onDraw: DrawScope.() -> Unit = remember(g, liquid) {
+    val dark = LocalGlassColors.current.ink.luminance() > 0.5f
+    val onDraw: DrawScope.() -> Unit = remember(dark) {
         {
-            drawRect(Brush.linearGradient(g.gradient))
+            val base = if (dark) {
+                listOf(Color(0xFF10131B), Color(0xFF181C26), Color(0xFF0C0F16))
+            } else {
+                listOf(Color(0xFFE6EAF3), Color(0xFFF3F5FA), Color(0xFFDFE4EF))
+            }
+            drawRect(Brush.linearGradient(base))
             val w = size.width
             val h = size.height
             val r = maxOf(w, h)
-            val k = if (liquid) 1.35f else 1f
-            drawAuroraBlob(g.aurora[0], Offset(w * 0.18f, h * 0.16f), r * 0.55f, k)
-            drawAuroraBlob(g.aurora[1], Offset(w * 0.86f, h * 0.48f), r * 0.62f, k)
-            drawAuroraBlob(g.aurora[2], Offset(w * 0.32f, h * 0.9f), r * 0.55f, k)
+            val light = if (dark) Color(0xFF8E9DBB) else Color(0xFFFFFFFF)
+            val shade = if (dark) Color(0xFF272D3C) else Color(0xFFC6CFE2)
+            drawAuroraBlob(light, Offset(w * 0.16f, h * 0.12f), r * 0.62f, if (dark) 0.5f else 0.9f)
+            drawAuroraBlob(shade, Offset(w * 0.88f, h * 0.86f), r * 0.7f, if (dark) 0.85f else 0.5f)
         }
     }
     return rememberCanvasBackdrop(onDraw)
@@ -303,8 +340,9 @@ private fun DrawScope.drawAuroraBlob(color: Color, center: Offset, radius: Float
 }
 
 /**
- * 给 Dialog / ModalBottomSheet 的独立窗口内容套一层自绘背景层：
- * 里面的玻璃卡片就能照常走液态玻璃，而不是退化回磨砂玻璃。
+ * 给 Dialog / ModalBottomSheet 的独立窗口内容套一层中性背景层：
+ * 里面的玻璃卡片照常走液态玻璃的折射 / 高光，但折射源是灰阶中性底（[rememberCanvasGlassBackdrop]），
+ * 不再给每个弹窗单独铺一套主题色渐变 —— 主题色渐变与柔光斑只属于主界面背景。
  */
 @Composable
 fun GlassWindow(content: @Composable () -> Unit) {

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -49,6 +48,7 @@ import com.echomusic.android.player.AudioOutputs
 import com.echomusic.android.player.EqPreset
 import com.echomusic.android.player.OutputDevice
 import com.echomusic.android.player.PlaybackController
+import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.seed
 
@@ -241,7 +241,7 @@ fun ThemeColorSettingRow() {
         showChevron = true,
     )
     if (show) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { show = false },
             title = { Text("主题色") },
             text = {
@@ -298,7 +298,7 @@ fun GlassStyleSettingRow() {
         showChevron = true,
     )
     if (show) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { show = false },
             title = { Text("界面质感") },
             text = {
@@ -354,7 +354,7 @@ fun NavBarStyleSettingRow() {
         showChevron = true,
     )
     if (show) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { show = false },
             title = { Text("底栏风格") },
             text = {

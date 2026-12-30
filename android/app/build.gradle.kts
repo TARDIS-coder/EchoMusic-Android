@@ -12,8 +12,8 @@ android {
         applicationId = "com.echomusic.android"
         minSdk = 24
         targetSdk = 35
-        versionCode = 30
-        versionName = "2.0.3"
+        versionCode = 31
+        versionName = "2.0.4"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -60,6 +60,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("io.github.kyant0:backdrop:1.0.0")
+    // 体验过去版本：本地改包名后重新签 APK（com.android.apksig 是纯 Java 库，无额外依赖）
+    implementation("com.android.tools.build:apksig:8.7.3")
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")

@@ -33,7 +33,8 @@ import com.echomusic.android.ui.theme.glassBackground
  * - 系统 sheet 容器完全透明（只留圆角裁切与拖拽 / 滑出动画），内容区自己画玻璃：
  *   顶部两角 30dp 圆角 + `glassBackground(strong = true, elevation = 22)` —— 磨砂玻璃下是半透明白底 +
  *   顶高光 + 白描边；液态玻璃模式下走与全局卡片同一套 backdrop 折射 / 超光学着色器；
- * - 外层套 [GlassWindow]（用当前色板现画一张渐变 + 柔光斑当折射源），这样在独立窗口里也能折射；
+ * - 外层套 [GlassWindow]（现画一张灰阶中性底当折射源，不再带主题色渐变 / 彩色柔光斑），
+ *   这样在独立窗口里也能折射又不会自带一套主题配色；
  * - 顶部一根玻璃化的拖拽指示条，底部按系统导航栏留白。
  */
 @OptIn(ExperimentalMaterial3Api::class)

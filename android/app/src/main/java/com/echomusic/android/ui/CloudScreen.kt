@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,6 +34,7 @@ import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.EmptyBox
 import com.echomusic.android.ui.components.ErrorBox
+import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.SongRow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -168,7 +168,7 @@ fun CloudScreen(playback: PlaybackController, onBack: () -> Unit) {
     }
 
     pendingDelete?.let { song ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { if (!busy) pendingDelete = null },
             title = { Text("删除云盘文件") },
             text = { Text("确定从云盘删除《${song.name}》吗？删除后无法恢复。") },

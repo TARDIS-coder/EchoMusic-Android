@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -51,6 +50,7 @@ import com.echomusic.android.data.Session
 import com.echomusic.android.data.SessionInfo
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.focusRing
@@ -148,7 +148,7 @@ fun AccountScreen(
     }
 
     if (showLogout) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showLogout = false },
             title = { Text("退出登录") },
             text = { Text("退出后会清掉登录态：本地收藏、播放历史与导入的歌单不受影响，但无法再访问酷狗会员权益与你的酷狗歌单。") },
