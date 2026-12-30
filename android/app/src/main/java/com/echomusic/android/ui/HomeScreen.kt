@@ -225,7 +225,7 @@ private fun BrandHeader(onOpenSearch: () -> Unit, onMic: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "EchoMusic",
+            text = "Frostune",
             style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp, color = g.ink),
             maxLines = 1,
         )

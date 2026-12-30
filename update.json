@@ -1,8 +1,8 @@
 {
-    "versionCode":  25,
-    "versionName":  "1.19.0",
-    "notes":  "- 播放页按 HyperOS 风格重做（Compose 原生实现）：流光背景、叠层封面（滑动切歌）、迷你歌词单行滚动、全屏歌词层\n- 播放页控件重排：流光进度条、圆形渐变主按钮带涟漪、倍速胶囊点击即切、工具行含音效/音量面板\n- 新增彩蛋：在「检查更新」页连续点击版本卡片 10 次，卡片旋转 3 圈后「推送」9.9.9（实际就是当前版本）",
-    "apkUrl":  "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v1.19.0/EchoMusic-Android-1.19.0-release.apk",
+    "versionCode":  26,
+    "versionName":  "1.20.0",
+    "notes":  "- 应用更名为 Frostune（桌面图标 / 关于页 / 首页字标 / 设置 / 分享文案 / 更新页全部同步；包名与更新源不变，可直接覆盖升级）\n- 播放页优化重绘：流光背景顶部径向高光、进入页面各区块交错淡入上浮、封面细描边+底部暗角+拖动轻抬与阈值触感、切歌歌名歌手滑动替换、进度圆点平滑放大+拖动光晕、播放按钮按压缩放与图标切换动画、收藏弹跳、全屏歌词缩放与颜色平滑\n- 检查更新页：检测到新版本 2 秒后自动翻页（取消手动撕页，等待时海报轻微呼吸），更新内容逐条级联入场+分隔线生长，亮点抢先看标题与两张卡依次入场",
+    "apkUrl":  "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v1.20.0/EchoMusic-Android-1.20.0-release.apk",
     "sizeBytes":  17325515,
     "publishedAt":  "2026-12-30"
 }

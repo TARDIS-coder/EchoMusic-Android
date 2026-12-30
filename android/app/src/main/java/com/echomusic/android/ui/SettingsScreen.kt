@@ -230,7 +230,7 @@ fun SettingsScreen(
                         SettingsCategory.About -> {
                             SettingsCard {
                                 SettingRow(
-                                    title = "关于 EchoMusic",
+                                    title = "关于 Frostune",
                                     value = "版本 ${BuildConfig.VERSION_NAME}",
                                     onClick = onOpenAbout,
                                     showChevron = true,

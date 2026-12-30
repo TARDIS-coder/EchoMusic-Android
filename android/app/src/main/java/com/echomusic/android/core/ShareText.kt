@@ -6,7 +6,7 @@ import com.echomusic.android.data.Song
 
 /** 分享文案（纯文本，便于单测）。不含链接：酷狗的分享链接格式未做验证，避免给出打不开的地址。 */
 object ShareText {
-    private const val FOOTER = "—— 分享自 EchoMusic"
+    private const val FOOTER = "—— 分享自 Frostune"
 
     fun song(song: Song): String {
         val head = "在听《${song.name}》" + if (song.singer.isNotBlank()) " - ${song.singer}" else ""

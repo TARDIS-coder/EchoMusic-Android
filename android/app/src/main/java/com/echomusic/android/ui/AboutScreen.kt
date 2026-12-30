@@ -145,7 +145,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "EchoMusic",
+                    text = "Frostune",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -206,7 +206,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                 Spacer(Modifier.height(14.dp))
                 AboutCard("免责声明", modifier = Modifier.enterAnimation(7, ready = arrived)) {
                     Text(
-                        text = "EchoMusic 是非官方的个人学习项目，与酷狗音乐官方无任何关联。" +
+                        text = "Frostune 是非官方的个人学习项目，与酷狗音乐官方无任何关联。" +
                             "所有歌曲、歌词、评论等内容与版权均归酷狗音乐及其权利人所有，本应用不存储、不传播任何音频文件，" +
                             "仅调用公开接口进行播放与展示。请勿用于商业用途；如相关方认为内容不当，请联系删除。",
                         style = MaterialTheme.typography.bodySmall,

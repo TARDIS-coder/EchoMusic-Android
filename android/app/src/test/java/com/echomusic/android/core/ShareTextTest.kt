@@ -15,7 +15,7 @@ class ShareTextTest {
         assertTrue(text.contains("《晴天》"))
         assertTrue(text.contains("周杰伦"))
         assertTrue(text.contains("叶惠美"))
-        assertTrue(text.endsWith("分享自 EchoMusic"))
+        assertTrue(text.endsWith("分享自 Frostune"))
     }
 
     @Test
@@ -24,7 +24,7 @@ class ShareTextTest {
         assertTrue(text.startsWith("在听《无歌手》"))
         assertFalse(text.contains("专辑："))
         assertFalse(text.contains(" - "))
-        assertTrue(text.endsWith("分享自 EchoMusic"))
+        assertTrue(text.endsWith("分享自 Frostune"))
     }
 
     @Test
@@ -33,7 +33,7 @@ class ShareTextTest {
         assertTrue(text.contains("歌单《我的歌单》"))
         assertTrue(text.contains("小明"))
         assertTrue(text.contains("12 首歌"))
-        assertTrue(text.endsWith("分享自 EchoMusic"))
+        assertTrue(text.endsWith("分享自 Frostune"))
     }
 
     @Test
@@ -41,14 +41,14 @@ class ShareTextTest {
         val text = ShareText.playlist("", "", 0)
         assertTrue(text.contains("未命名歌单"))
         assertFalse(text.contains("首歌"))
-        assertTrue(text.endsWith("分享自 EchoMusic"))
+        assertTrue(text.endsWith("分享自 Frostune"))
     }
 
     @Test
     fun artistAndAlbumTexts() {
         val artist = ShareText.artist(ArtistInfo(authorId = 1L, name = "陈奕迅"))
         assertTrue(artist.startsWith("歌手：陈奕迅"))
-        assertTrue(artist.endsWith("分享自 EchoMusic"))
+        assertTrue(artist.endsWith("分享自 Frostune"))
 
         val album = ShareText.album(
             AlbumInfo(albumId = 2L, name = "U87", singer = "陈奕迅", publishDate = "2005-06-07", language = "粤语"),
@@ -56,6 +56,6 @@ class ShareTextTest {
         assertTrue(album.contains("专辑《U87》"))
         assertTrue(album.contains("陈奕迅"))
         assertTrue(album.contains("2005-06-07 · 粤语"))
-        assertTrue(album.endsWith("分享自 EchoMusic"))
+        assertTrue(album.endsWith("分享自 Frostune"))
     }
 }

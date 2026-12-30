@@ -149,7 +149,7 @@ fun MineScreen(
                 onClick = {
                     Share.shareText(
                         context,
-                        "我在用 EchoMusic 听歌 —— 一个简约的第三方酷狗概念版播放器（开源学习项目）。",
+                        "我在用 Frostune 听歌 —— 一个简约的第三方酷狗概念版播放器（开源学习项目）。",
                     )
                 },
             )
