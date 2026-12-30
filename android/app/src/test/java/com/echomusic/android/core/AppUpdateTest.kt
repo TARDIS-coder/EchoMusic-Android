@@ -1,0 +1,120 @@
+package com.echomusic.android.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppUpdateTest {
+    @Test
+    fun parsesValidManifest() {
+        val json = """{"versionCode":9,"versionName":"1.9.0","notes":"修复若干问题","apkUrl":"https://example.com/a.apk"}"""
+        val info = AppUpdate.parse(json)
+        assertNotNull(info)
+        assertEquals(9, info!!.versionCode)
+        assertEquals("1.9.0", info.versionName)
+        assertEquals("修复若干问题", info.notes)
+        assertEquals("https://example.com/a.apk", info.apkUrl)
+        // 旧清单没有的新字段给默认值
+        assertEquals(0L, info.sizeBytes)
+        assertEquals("", info.publishedAt)
+    }
+
+    @Test
+    fun parsesExtendedFields() {
+        val json = """{"versionCode":21,"versionName":"1.18.0","notes":"- a\n- b","apkUrl":"https://x/y.apk","sizeBytes":17259979,"publishedAt":"2026-12-30"}"""
+        val info = AppUpdate.parse(json)!!
+        assertEquals(21, info.versionCode)
+        assertEquals("1.18.0", info.versionName)
+        assertEquals(17259979L, info.sizeBytes)
+        assertEquals("2026-12-30", info.publishedAt)
+        assertEquals(listOf("a", "b"), info.highlights)
+    }
+
+    @Test
+    fun rejectsInvalidOrEmptyManifest() {
+        assertNull(AppUpdate.parse(""))
+        assertNull(AppUpdate.parse("not json"))
+        assertNull(AppUpdate.parse("""{"versionName":"1.9.0"}"""))
+        assertNull(AppUpdate.parse("""{"versionCode":0}"""))
+        assertNull(AppUpdate.parse("""{"versionCode":-3}"""))
+    }
+
+    @Test
+    fun versionComparisonUsesCode() {
+        assertTrue(AppUpdate.isNewer(9, 8))
+        assertFalse(AppUpdate.isNewer(8, 8))
+        assertFalse(AppUpdate.isNewer(7, 8))
+    }
+
+    @Test
+    fun updateSourcesConfigured() {
+        // 1.18.0 起接入了 GitHub 更新源（jsDelivr / raw / Pages 三个候选），不再是空串
+        assertTrue(AppUpdate.UPDATE_URLS.size >= 2)
+        assertTrue(AppUpdate.UPDATE_URLS.all { it.startsWith("https://") && it.endsWith("update.json") })
+        assertFalse(AppUpdate.UPDATE_URLS.any { it.isBlank() })
+    }
+
+    @Test
+    fun splitNotesDropsBulletsAndBlankLines() {
+        val notes = "- 新增检查更新页\n\n• 液态玻璃更通透\n· 修复关于页图标居中\n  * 普通行  \n"
+        assertEquals(
+            listOf("新增检查更新页", "液态玻璃更通透", "修复关于页图标居中", "普通行"),
+            AppUpdate.splitNotes(notes),
+        )
+        assertEquals(emptyList<String>(), AppUpdate.splitNotes(""))
+        assertEquals(emptyList<String>(), AppUpdate.splitNotes("   \n  "))
+        // 单行无项目符号 → 一条
+        assertEquals(listOf("修复若干问题"), AppUpdate.splitNotes("修复若干问题"))
+    }
+
+    @Test
+    fun decideReturnsAvailableWhenNewer() {
+        val raw = """{"versionCode":30,"versionName":"1.20.0","notes":"x","apkUrl":"https://x/a.apk"}"""
+        val r = AppUpdate.decide(raw, currentCode = 21)
+        assertTrue(r is UpdateCheckResult.Available)
+        assertEquals(30, (r as UpdateCheckResult.Available).info.versionCode)
+    }
+
+    @Test
+    fun decideReturnsUpToDateWhenSameOrOlder() {
+        val same = """{"versionCode":21,"versionName":"1.18.0"}"""
+        val older = """{"versionCode":19,"versionName":"1.16.0"}"""
+        val a = AppUpdate.decide(same, currentCode = 21)
+        assertTrue(a is UpdateCheckResult.UpToDate)
+        assertEquals(21, (a as UpdateCheckResult.UpToDate).latest)
+        assertTrue(AppUpdate.decide(older, currentCode = 21) is UpdateCheckResult.UpToDate)
+    }
+
+    @Test
+    fun decideReturnsNullForUnusableSource() {
+        assertNull(AppUpdate.decide(null, currentCode = 21))
+        assertNull(AppUpdate.decide("", currentCode = 21))
+        assertNull(AppUpdate.decide("<html>404</html>", currentCode = 21))
+    }
+
+    @Test
+    fun decideAllSkipsFailedSourcesAndUsesFirstValidOne() {
+        val valid = """{"versionCode":22,"versionName":"1.19.0"}"""
+        val r = AppUpdate.decideAll(listOf(null, "not json", valid, """{"versionCode":99}"""), currentCode = 21)
+        // 第一个能解析的源说了算（第 4 个不会覆盖）
+        assertTrue(r is UpdateCheckResult.Available)
+        assertEquals(22, (r as UpdateCheckResult.Available).info.versionCode)
+    }
+
+    @Test
+    fun decideAllFailsWhenNoSourceIsUsable() {
+        val r = AppUpdate.decideAll(listOf(null, "bad", "", null), currentCode = 21)
+        assertTrue(r is UpdateCheckResult.Failed)
+    }
+
+    @Test
+    fun decideAllRespectsUpToDateFromFirstValidSource() {
+        val upToDate = """{"versionCode":21,"versionName":"1.18.0"}"""
+        val newer = """{"versionCode":30,"versionName":"1.20.0"}"""
+        val r = AppUpdate.decideAll(listOf(upToDate, newer), currentCode = 21)
+        assertTrue(r is UpdateCheckResult.UpToDate)
+    }
+}

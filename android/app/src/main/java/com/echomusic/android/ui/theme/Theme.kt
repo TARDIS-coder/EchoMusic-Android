@@ -1,0 +1,151 @@
+package com.echomusic.android.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.echomusic.android.data.ThemeColor
+
+/** 各主题色的种子色。FROST（极光）= 主界面磨砂玻璃风格的默认配色。 */
+val ThemeColor.seed: Color
+    get() = when (this) {
+        ThemeColor.FROST -> Color(0xFF6D7DFF)
+        ThemeColor.AMBER -> Color(0xFFC06A2E)
+        ThemeColor.CRIMSON -> Color(0xFFB23A2F)
+        ThemeColor.PEACH -> Color(0xFFC2587E)
+        ThemeColor.FOREST -> Color(0xFF3F7D53)
+        ThemeColor.INDIGO -> Color(0xFF3F5F9E)
+        ThemeColor.VIOLET -> Color(0xFF7A4E9E)
+        ThemeColor.SLATE -> Color(0xFF5A6472)
+    }
+
+/** 玻璃背景色板的种子：极光用设计稿固定色板（null），其它主题色按种子色派生。 */
+val ThemeColor.glassSeed: Color?
+    get() = if (this == ThemeColor.FROST) null else seed
+
+private val Ink = Color(0xFF1F2330)
+private val InkSecondary = Color(0xFF454B5E)
+private val DarkInk = Color(0xFFEEF1FA)
+private val DarkInkSecondary = Color(0xFFB7BED2)
+
+private fun mix(seed: Color, base: Color, t: Float): Color = lerp(seed, base, t)
+
+/**
+ * 按种子色派生浅色配色。
+ *
+ * 配色方案本身也是「玻璃」的：background 透明（透出 GlassBackdrop 的渐变与柔光斑），
+ * surface / surfaceContainer* 全是带 alpha 的白色。这样仍用 `MaterialTheme.colorScheme.surface*`
+ * 的旧页面（搜索/我的/榜单/播放器/评论/设置…）会自动变成同一种磨砂观感，文字统一为深墨色。
+ */
+fun lightSchemeFor(seed: Color): ColorScheme = lightColorScheme(
+    primary = seed,
+    onPrimary = Color.White,
+    primaryContainer = mix(seed, Color.White, 0.74f).copy(alpha = 0.55f),
+    onPrimaryContainer = mix(seed, Color.Black, 0.72f),
+    secondary = mix(seed, InkSecondary, 0.45f),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0x66FFFFFF),
+    onSecondaryContainer = Ink,
+    tertiary = mix(seed, Color(0xFFC9A227), 0.4f),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0x4DFFFFFF),
+    onTertiaryContainer = Ink,
+    background = Color.Transparent,
+    onBackground = Ink,
+    surface = Color(0xB8FFFFFF),
+    onSurface = Ink,
+    surfaceVariant = Color(0x99FFFFFF),
+    onSurfaceVariant = InkSecondary,
+    outline = Color(0x3D454B5E),
+    outlineVariant = Color(0x1F454B5E),
+    surfaceBright = Color(0xD9FFFFFF),
+    surfaceDim = Color(0x80FFFFFF),
+    surfaceContainer = Color(0xB3FFFFFF),
+    surfaceContainerLow = Color(0xC4FFFFFF),
+    surfaceContainerLowest = Color(0xD9FFFFFF),
+    surfaceContainerHigh = Color(0x9EFFFFFF),
+    surfaceContainerHighest = Color(0x8AFFFFFF),
+    error = Color(0xFFB3261E),
+    onError = Color.White,
+    errorContainer = Color(0xE6F9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
+)
+
+/** 按种子色派生深色配色（同样半透明，深色玻璃观感）。 */
+fun darkSchemeFor(seed: Color): ColorScheme = darkColorScheme(
+    primary = mix(seed, Color.White, 0.42f),
+    onPrimary = mix(seed, Color.Black, 0.68f),
+    primaryContainer = mix(seed, Color.Black, 0.45f).copy(alpha = 0.55f),
+    onPrimaryContainer = Color(0xE6FFFFFF),
+    secondary = mix(seed, Color.White, 0.55f),
+    onSecondary = mix(seed, Color.Black, 0.72f),
+    secondaryContainer = Color(0x2EFFFFFF),
+    onSecondaryContainer = DarkInk,
+    tertiary = mix(seed, Color.White, 0.5f),
+    onTertiary = mix(seed, Color.Black, 0.72f),
+    tertiaryContainer = Color(0x29FFFFFF),
+    onTertiaryContainer = DarkInk,
+    background = Color.Transparent,
+    onBackground = DarkInk,
+    surface = Color(0x24FFFFFF),
+    onSurface = DarkInk,
+    surfaceVariant = Color(0x1FFFFFFF),
+    onSurfaceVariant = DarkInkSecondary,
+    outline = Color(0x59FFFFFF),
+    outlineVariant = Color(0x24FFFFFF),
+    surfaceBright = Color(0x3DFFFFFF),
+    surfaceDim = Color(0x14FFFFFF),
+    surfaceContainer = Color(0x1FFFFFFF),
+    surfaceContainerLow = Color(0x1AFFFFFF),
+    surfaceContainerLowest = Color(0x14FFFFFF),
+    surfaceContainerHigh = Color(0x29FFFFFF),
+    surfaceContainerHighest = Color(0x33FFFFFF),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410),
+    errorContainer = Color(0xE68C1D18),
+    onErrorContainer = Color(0xFFF9DEDC),
+)
+
+fun schemeFor(color: ThemeColor, dark: Boolean): ColorScheme =
+    if (dark) darkSchemeFor(color.seed) else lightSchemeFor(color.seed)
+
+private val EchoTypography = Typography(
+    headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+    headlineSmall = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
+    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+    titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp),
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
+    labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+    labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium),
+)
+
+@Composable
+fun EchoTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    color: ThemeColor = ThemeColor.FROST,
+    content: @Composable () -> Unit,
+) {
+    // 玻璃令牌跟随明暗与主题色：极光用设计稿色板，其它配色由种子色派生出渐变与柔光斑
+    val glass = remember(color, darkTheme) { GlassTokens.forTheme(color.glassSeed, darkTheme) }
+    CompositionLocalProvider(LocalGlassColors provides glass) {
+        MaterialTheme(
+            colorScheme = schemeFor(color, darkTheme),
+            typography = EchoTypography,
+            content = content,
+        )
+    }
+}

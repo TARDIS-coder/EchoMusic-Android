@@ -1,0 +1,187 @@
+package com.echomusic.android.data
+
+import com.echomusic.android.BuildConfig
+import com.echomusic.android.core.AppUpdate
+import com.echomusic.android.core.UpdateCheckResult
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** 业务数据入口：聚合接口调用，供 UI 与播放服务使用。 */
+class MusicRepository(private val api: KugouApi) {
+    /** 外部歌单导入（复用 api 与独立 OkHttp 通道）。 */
+    val importer: PlaylistImporter by lazy { PlaylistImporter(api, KugouClient()) }
+
+    suspend fun home(): HomeData = coroutineScope {
+        val playlists = async { api.topPlaylists() }
+        val ranks = async { api.rankBoards() }
+        val newSongs = async { api.newSongs(12) }
+        HomeData(playlists.await(), ranks.await(), newSongs.await())
+    }
+
+    suspend fun searchSongs(keyword: String, page: Int = 1): List<Song> = api.searchSongs(keyword, page)
+
+    /**
+     * 主界面数据：每日推荐（舞台唱片）+ 新歌速递（故事卡）+ 推荐歌单 + 两个榜单（各取前 3 首）。
+     * 任一附加区块失败时降级为空，不影响首屏其余内容。
+     */
+    suspend fun mainFeed(): MainFeed = coroutineScope {
+        val dailyDeferred = async { runCatching { api.dailyRecommend() }.getOrDefault(emptyList()) }
+        val h = home()
+        val daily = dailyDeferred.await()
+        val boards = h.ranks.take(2)
+        val chartDeferred = boards.map { board ->
+            async {
+                ChartBlock(
+                    board = board,
+                    songs = runCatching { api.rankSongs(board.rankId, 1, 3).songs }.getOrDefault(emptyList()),
+                )
+            }
+        }
+        MainFeed(
+            daily = daily,
+            newSongs = h.newSongs,
+            playlists = h.playlists,
+            ranks = h.ranks,
+            charts = chartDeferred.map { it.await() },
+        )
+    }
+
+    suspend fun hotKeywords(): List<String> = api.hotKeywords()
+
+    suspend fun rankBoards(): List<RankBoard> = api.rankBoards()
+
+    suspend fun suggest(keyword: String): List<String> = api.searchSuggest(keyword)
+
+    suspend fun page(source: PlaylistSource, page: Int): TrackPage = when (source) {
+        is PlaylistSource.Rank -> api.rankSongs(source.rankId, page)
+        is PlaylistSource.Collection -> api.playlistTracks(source.id, page)
+        is PlaylistSource.Daily -> {
+            val list = api.dailyRecommend()
+            TrackPage(list, list.size)
+        }
+        is PlaylistSource.UserList -> api.userPlaylistTracks(source.listId, source.type, page)
+        is PlaylistSource.Local -> {
+            val local = Session.localPlaylists().firstOrNull { it.id == source.localId }
+            val songs = local?.songs ?: emptyList()
+            TrackPage(songs, songs.size)
+        }
+    }
+
+    suspend fun lyric(song: Song): LyricBundle? = api.lyricBundle(song)
+
+    suspend fun lyricByCandidate(candidate: LyricCandidate, candidates: List<LyricCandidate>): LyricBundle? =
+        api.lyricForCandidate(candidate, candidates)
+
+    suspend fun searchLyrics(song: Song, keyword: String): LyricBundle? = api.searchLyrics(song, keyword)
+
+    // ---------- 多维探索（B2） ----------
+
+    suspend fun searchArtists(keyword: String, page: Int = 1): List<ArtistInfo> = api.searchArtists(keyword, page)
+
+    suspend fun searchAlbums(keyword: String, page: Int = 1): List<AlbumInfo> = api.searchAlbums(keyword, page)
+
+    suspend fun searchPlaylists(keyword: String, page: Int = 1): List<Playlist> = api.searchPlaylists(keyword, page)
+
+    suspend fun artistInfo(authorId: Long): ArtistInfo? = api.artistDetail(authorId)
+
+    suspend fun artistSongs(authorId: Long, page: Int = 1): TrackPage = api.artistSongs(authorId, page)
+
+    suspend fun artistAlbums(authorId: Long, page: Int = 1): List<AlbumInfo> = api.artistAlbums(authorId, page)
+
+    suspend fun albumInfo(albumId: Long): AlbumInfo? = api.albumDetail(albumId)
+
+    suspend fun albumSongs(albumId: Long, page: Int = 1): TrackPage = api.albumSongs(albumId, page)
+
+    // ---------- 私人 FM（B3） ----------
+
+    suspend fun fm(lastHash: String? = null): List<Song> = api.personalFm(lastHash)
+
+    suspend fun comments(song: Song, page: Int): CommentPage = api.commentPage(song, page)
+
+    // ---------- 评论互动（B5） ----------
+
+    suspend fun commentReplies(song: Song, comment: Comment, page: Int): CommentPage =
+        api.commentReplies(song, comment, page)
+
+    suspend fun sendComment(song: Song, resourceId: String, resourceName: String, content: String): Boolean =
+        api.sendComment(song, resourceId, resourceName, content)
+
+    suspend fun sendReply(
+        song: Song,
+        resourceId: String,
+        resourceName: String,
+        comment: Comment,
+        content: String,
+    ): Boolean = api.sendReply(song, resourceId, resourceName, comment, content)
+
+    // ---------- 音乐云盘（B6，需登录） ----------
+
+    suspend fun cloudSongs(page: Int): List<Song> = api.cloudList(page)
+
+    suspend fun cloudDelete(song: Song): Boolean = api.cloudDelete(song)
+
+    // ---------- 歌单管理（B6，需登录） ----------
+
+    suspend fun createPlaylist(name: String): Boolean = api.createPlaylist(name)
+
+    suspend fun addToPlaylist(listId: Long, song: Song): Boolean = api.addSongToPlaylist(listId, song)
+
+    suspend fun removeFromPlaylist(listId: Long, fileId: Long): Boolean = api.removeSongFromPlaylist(listId, fileId)
+
+    suspend fun deletePlaylist(listId: Long, type: Int): Boolean = api.deletePlaylist(listId, type)
+
+    // ---------- 听歌识曲 ----------
+
+    suspend fun recognize(pcm: ByteArray): List<Song> = api.recognize(pcm)
+
+    // ---------- 应用更新 ----------
+
+    /**
+     * 检查更新（1.18.0）：依次尝试 [AppUpdate.UPDATE_URLS] 的每个源（单源 8 秒超时），
+     * 第一个能解析出清单的源定结论，全失败 → [UpdateCheckResult.Failed]。
+     */
+    suspend fun checkUpdate(
+        urls: List<String> = AppUpdate.UPDATE_URLS,
+        currentCode: Int = BuildConfig.VERSION_CODE,
+    ): UpdateCheckResult = coroutineScope {
+        val responses = urls.map { url ->
+            async { withTimeoutOrNull(8_000L) { runCatching { api.fetchText(url) }.getOrNull() } }
+        }.map { it.await() }
+        AppUpdate.decideAll(responses, currentCode)
+    }
+
+    suspend fun songDetail(song: Song): SongDetail = api.songDetail(song)
+
+    suspend fun importPlaylist(input: String, platform: ExtPlatform?, onProgress: (Int, Int) -> Unit): ImportedPlaylist =
+        importer.import(input, platform, onProgress)
+
+    suspend fun qrKey(): QrKey = api.qrKey()
+
+    suspend fun qrCheck(key: String): QrStatus = api.qrCheck(key)
+
+    /**
+     * 账号资料补全（昵称 / 头像 / 背景图 / 会员状态）：扫码登录返回不全时再拉一次。
+     *
+     * 会员状态在 `/v3/get_my_info` 之外再查一次概念版会员接口（[KugouApi.vipStatus]）：
+     * - vipStatus 判出会员 → `vipType = 1`（不论 get_my_info 怎么说）；
+     * - vipStatus 明确给出「非会员」（`resolved = true`）→ `vipType = 0`，让过期的会员状态能被清掉；
+     * - vipStatus 拿不到结论（抛错 / 未登录 / 响应里没有会员字段）→ 保留 get_my_info 解析到的值；
+     *   若 get_my_info 也没给（`null`），调用方 `Session.updateProfile` 会保留旧的已开通状态，不会误清。
+     */
+    suspend fun userDetail(): UserProfile {
+        val profile = api.userDetail()
+        val vip = runCatching { api.vipStatus() }.getOrNull()
+        val vipType = when {
+            vip == null -> profile.vipType
+            vip.isVip -> 1
+            vip.resolved -> 0
+            else -> profile.vipType
+        }
+        return profile.copy(vipType = vipType)
+    }
+
+    suspend fun userPlaylists(): List<Playlist> = api.userPlaylists()
+
+    suspend fun resolveUrl(song: Song, quality: Quality): String = api.resolveUrl(song, quality)
+}

@@ -1,0 +1,483 @@
+package com.echomusic.android.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.imageLoader
+import com.echomusic.android.BuildConfig
+import com.echomusic.android.data.Quality
+import com.echomusic.android.data.Session
+import com.echomusic.android.data.ThemeMode
+import com.echomusic.android.player.PlaybackController
+import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.GlassPanel
+import com.echomusic.android.ui.components.GlassSegmentedTabs
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
+
+/** 设置页：默认音质、主题、内容与存储、账号、关于入口。 */
+@OptIn(coil.annotation.ExperimentalCoilApi::class)
+@Composable
+fun SettingsScreen(
+    playback: PlaybackController,
+    onBack: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenImport: () -> Unit,
+    onOpenUpdate: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val quality by Session.qualityFlow.collectAsStateWithLifecycle()
+    val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
+    val session by Session.info.collectAsStateWithLifecycle()
+    val speed by Session.speedFlow.collectAsStateWithLifecycle()
+    val fadeEnabled by Session.fadeEnabledFlow.collectAsStateWithLifecycle()
+    val resumeEnabled by Session.resumeEnabledFlow.collectAsStateWithLifecycle()
+    val volume by Session.volumeFlow.collectAsStateWithLifecycle()
+    var showQuality by remember { mutableStateOf(false) }
+    var showTheme by remember { mutableStateOf(false) }
+    var showSpeed by remember { mutableStateOf(false) }
+
+    var category by remember { mutableStateOf(SettingsCategory.Play) }
+
+    GlassPage(title = "设置", onBack = onBack) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+        ) {
+            // 分类切换：播放 / 外观 / 内容 / 账号 / 关于
+            GlassSegmentedTabs(
+                labels = SettingsCategory.entries.map { it.label },
+                selected = category.ordinal,
+                onSelect = { category = SettingsCategory.entries[it] },
+                elevation = 6.dp,
+            )
+            AnimatedContent(
+                targetState = category,
+                transitionSpec = {
+                    val dir = if (targetState.ordinal >= initialState.ordinal) 1f else -1f
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { (it * 0.14f * dir).toInt() }) togetherWith
+                        (fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { (-it * 0.10f * dir).toInt() })
+                },
+                label = "settings-category",
+            ) { cat ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 12.dp),
+                ) {
+                    when (cat) {
+                        SettingsCategory.Play -> {
+                            SettingsCard {
+                                SettingRow(
+                                    title = "默认音质",
+                                    value = "${quality.label}（${qualityHint(quality)}）",
+                                    onClick = { showQuality = true },
+                                    showChevron = true,
+                                )
+                                SettingRow(
+                                    title = "播放倍速",
+                                    value = speedLabel(speed),
+                                    subtitle = "播放页底部也可以快速切换",
+                                    onClick = { showSpeed = true },
+                                    showChevron = true,
+                                )
+                                SettingSwitchRow(
+                                    title = "淡入淡出",
+                                    subtitle = "播放、暂停与切歌时平滑过渡音量",
+                                    checked = fadeEnabled,
+                                    onCheckedChange = {
+                                        Session.fadeEnabled = it
+                                        playback.notify(if (it) "已开启淡入淡出" else "已关闭淡入淡出")
+                                    },
+                                )
+                                SettingSwitchRow(
+                                    title = "断点续播",
+                                    subtitle = "记住每首歌的播放进度，再次播放时接着听",
+                                    checked = resumeEnabled,
+                                    onCheckedChange = {
+                                        Session.resumeEnabled = it
+                                        playback.notify(if (it) "已开启断点续播" else "已关闭断点续播")
+                                    },
+                                )
+                                VolumeRow(
+                                    volume = volume,
+                                    onVolume = { playback.setVolume(it) },
+                                    onCommit = { playback.notify("应用内音量 ${(Session.appVolume * 100).toInt()}%") },
+                                )
+                                SettingRow(
+                                    title = "清除续播记录",
+                                    subtitle = "删除所有歌曲的断点位置与队列快照",
+                                    onClick = {
+                                        Session.clearResumePositions()
+                                        playback.notify("续播记录已清除")
+                                    },
+                                )
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            AudioFxSettingsSection(playback)
+                        }
+
+                        SettingsCategory.Appearance -> {
+                            SettingsCard {
+                                SettingRow(
+                                    title = "主题",
+                                    value = themeMode.label,
+                                    onClick = { showTheme = true },
+                                    showChevron = true,
+                                )
+                                ThemeColorSettingRow()
+                                GlassStyleSettingRow()
+                                NavBarStyleSettingRow()
+                            }
+                        }
+
+                        SettingsCategory.Content -> {
+                            SettingsCard {
+                                SettingRow(
+                                    title = "导入外部歌单",
+                                    subtitle = "网易云音乐 / QQ音乐 / 酷狗",
+                                    onClick = onOpenImport,
+                                    showChevron = true,
+                                )
+                                SettingRow(
+                                    title = "清空搜索历史",
+                                    onClick = {
+                                        Session.clearSearchHistory()
+                                        playback.notify("搜索历史已清空")
+                                    },
+                                )
+                                SettingRow(
+                                    title = "清空播放历史",
+                                    onClick = {
+                                        playback.clearHistory()
+                                        playback.notify("播放历史已清空")
+                                    },
+                                )
+                                SettingRow(
+                                    title = "清除图片缓存",
+                                    subtitle = "释放封面占用的内存与磁盘缓存",
+                                    onClick = {
+                                        runCatching {
+                                            val loader = context.imageLoader
+                                            loader.memoryCache?.clear()
+                                            loader.diskCache?.clear()
+                                        }
+                                        playback.notify("图片缓存已清除")
+                                    },
+                                )
+                            }
+                        }
+
+                        SettingsCategory.Account -> {
+                            SettingsCard {
+                                if (session.loggedIn) {
+                                    SettingRow(
+                                        title = session.nickname.ifBlank { "酷狗用户 ${session.userid}" },
+                                        subtitle = "UID ${session.userid} · 已登录",
+                                        value = "退出登录",
+                                        onClick = {
+                                            Session.logout()
+                                            playback.notify("已退出登录")
+                                        },
+                                    )
+                                } else {
+                                    SettingRow(
+                                        title = "未登录",
+                                        subtitle = "在「我的」页面扫码登录酷狗账号",
+                                    )
+                                }
+                            }
+                        }
+
+                        SettingsCategory.About -> {
+                            SettingsCard {
+                                SettingRow(
+                                    title = "关于 EchoMusic",
+                                    value = "版本 ${BuildConfig.VERSION_NAME}",
+                                    onClick = onOpenAbout,
+                                    showChevron = true,
+                                )
+                                UpdateCheckRow(onOpenUpdate = onOpenUpdate)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(28.dp))
+                }
+            }
+        }
+    }
+
+    if (showQuality) {
+        OptionDialog(
+            title = "默认音质",
+            options = Quality.entries.toList(),
+            selected = quality,
+            label = { "${it.label}（${qualityHint(it)}）" },
+            onSelect = {
+                Session.quality = it
+                showQuality = false
+                playback.notify("默认音质已设为「${it.label}」，下一首生效")
+            },
+            onDismiss = { showQuality = false },
+        )
+    }
+    if (showTheme) {
+        OptionDialog(
+            title = "主题",
+            options = ThemeMode.entries.toList(),
+            selected = themeMode,
+            label = { it.label },
+            onSelect = {
+                Session.themeMode = it
+                showTheme = false
+            },
+            onDismiss = { showTheme = false },
+        )
+    }
+    if (showSpeed) {
+        OptionDialog(
+            title = "播放倍速",
+            options = SPEEDS,
+            selected = SPEEDS.firstOrNull { kotlin.math.abs(it - speed) < 0.001f } ?: 1f,
+            label = { speedLabel(it) },
+            onSelect = {
+                playback.setSpeed(it)
+                showSpeed = false
+                playback.notify("播放倍速：${speedLabel(it)}")
+            },
+            onDismiss = { showSpeed = false },
+        )
+    }
+}
+
+/** 设置页顶部分类的 5 个分组。 */
+private enum class SettingsCategory(val label: String) {
+    Play("播放"),
+    Appearance("外观"),
+    Content("内容"),
+    Account("账号"),
+    About("关于"),
+}
+
+val SPEEDS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+
+fun speedLabel(speed: Float): String =
+    if (kotlin.math.abs(speed - speed.toInt()) < 0.001f) "${speed.toInt()}.0x" else "${speed}x"
+
+@Composable
+internal fun SettingSwitchRow(
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+    }
+}
+
+@Composable
+internal fun VolumeRow(volume: Float, onVolume: (Float) -> Unit, onCommit: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "应用内音量",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${(volume * 100).toInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Slider(
+            value = volume,
+            onValueChange = onVolume,
+            onValueChangeFinished = onCommit,
+            valueRange = 0f..1f,
+        )
+        Text(
+            text = "与系统媒体音量相乘生效；调低后所有歌曲都会变轻",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+    }
+}
+
+private fun qualityHint(q: Quality): String = when (q) {
+    Quality.STANDARD -> "128k · MP3"
+    Quality.HIGH -> "320k · MP3"
+    Quality.LOSSLESS -> "FLAC"
+    Quality.HIRES -> "FLAC 高解析"
+}
+
+@Composable
+internal fun GroupTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+    )
+}
+
+@Composable
+internal fun SettingsCard(content: @Composable () -> Unit) {
+    GlassPanel(
+        shape = RoundedCornerShape(18.dp),
+        elevation = 8.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+    ) { content() }
+}
+
+@Composable
+internal fun SettingRow(
+    title: String,
+    subtitle: String? = null,
+    value: String? = null,
+    onClick: (() -> Unit)? = null,
+    showChevron: Boolean = false,
+) {
+    val clickable = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(clickable)
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (!value.isNullOrBlank()) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (onClick != null) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (showChevron) {
+                Icon(
+                    Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+    }
+}
+
+@Composable
+internal fun <T> OptionDialog(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(option) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = option == selected, onClick = { onSelect(option) })
+                        Text(text = label(option), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
