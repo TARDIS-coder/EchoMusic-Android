@@ -1,8 +1,8 @@
 {
-    "versionCode":  22,
-    "versionName":  "1.18.1",
-    "notes":  "- 关于页启动动画：等整页进场动画停稳后，图标才在屏幕正中开始渐显，不再偏右\n- 关于页的「检查更新」胶囊补上交错入场，不再一打开页面就显示\n- 更新检查改为取所有镜像里 versionCode 最大的清单，CDN 缓存旧清单时不会误报「已是最新」",
-    "apkUrl":  "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v1.18.1/EchoMusic-Android-1.18.1-release.apk",
-    "sizeBytes":  17292743,
+    "versionCode":  23,
+    "versionName":  "1.18.2",
+    "notes":  "- 关于页「检查更新」胶囊的入场动画修好：连壳带字一起淡入，不再只淡文字\n- 检查更新页：旧版本海报改为轻触才撕（不再自动撕开）\n- 检查更新页：海报卡面改为不透明，不再透出下面的新版本卡\n- 检查更新页：撕开后更新内容 / 亮点抢先看 / 按钮改为交错上滑淡入\n- 没有新版本时改为显示当前版本的海报卡与「已是最新版本」",
+    "apkUrl":  "https://github.com/TARDIS-coder/EchoMusic-Android/releases/download/v1.18.2/EchoMusic-Android-1.18.2-release.apk",
+    "sizeBytes":  17292747,
     "publishedAt":  "2026-12-30"
 }
