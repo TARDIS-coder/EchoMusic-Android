@@ -35,14 +35,15 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      # 注意：不要用 setup-android@v3 的默认包（默认会去装已废弃的 `tools`，在现在的 cmdline-tools 上直接失败），
+      # 这里显式列包 + 自动同意许可。
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
-
-      - name: Install platform and build tools
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Unit tests
         working-directory: android
