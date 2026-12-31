@@ -15,15 +15,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
@@ -56,11 +59,19 @@ import kotlin.math.sin
  *    两道同心扫光弧（主题色渐变 + 淡色幽灵）绕着中心收尾；
  * 6. 2.02–2.52 圆形应用图标（[R.drawable.ic_launcher_full] 裁圆）带回弹放大 + 主题色柔光出现；
  * 7. 2.92–3.30 整屏淡出，收尾后回调 [onFinished]。
+ * 8. 为避免主界面首次组合 / 绘制拖慢启动动画：启动页先独立播放，到 2.92 秒淡出起点时调用
+ *    [onFadeReady] 让宿主开始组合主界面，并等待 [contentReady] 变为 true 后才继续淡出。
  *
  * 所有动画值都在绘制阶段（Canvas 的 onDraw / graphicsLayer 的 lambda）读取，每帧只重绘不重组。
+ * 背景柔光预先缓存（drawWithCache），不会每帧重建径向渐变。
  */
 @Composable
-fun SplashOverlay(onFinished: () -> Unit, modifier: Modifier = Modifier) {
+fun SplashOverlay(
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentReady: Boolean = true,
+    onFadeReady: () -> Unit = {},
+) {
     val g = LocalGlassColors.current
     val scheme = MaterialTheme.colorScheme
     // 主题配色：主色作为轨道主色，两端各偏紫 / 偏青一点（参考稿的 紫→靛→青 色带）
@@ -72,12 +83,39 @@ fun SplashOverlay(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     val ghost = g.inkSecondary
 
     var t by remember { mutableFloatStateOf(0f) }
+    val latestContentReady by rememberUpdatedState(contentReady)
+    val latestOnFadeReady by rememberUpdatedState(onFadeReady)
     LaunchedEffect(Unit) {
         val start = withFrameNanos { it }
+        var clockStart = start
+        var holdingAtFade = false
+        var fadeSignalSent = false
         while (true) {
             val now = withFrameNanos { it }
-            t = (now - start) / 1_000_000_000f
-            if (t >= SPLASH_DURATION) break
+            if (holdingAtFade) {
+                if (!latestContentReady) {
+                    t = SPLASH_FADE_START
+                    continue
+                }
+                // 从淡出起点继续计时；等待主界面就绪的时间不算进动画，避免淡出被时间追着跳完。
+                clockStart = now - (SPLASH_FADE_START * 1_000_000_000f).toLong()
+                holdingAtFade = false
+            }
+            val elapsed = (now - clockStart) / 1_000_000_000f
+            if (!holdingAtFade && elapsed >= SPLASH_FADE_START && !latestContentReady) {
+                holdingAtFade = true
+                t = SPLASH_FADE_START
+                if (!fadeSignalSent) {
+                    fadeSignalSent = true
+                    latestOnFadeReady()
+                }
+                continue
+            }
+            if (elapsed >= SPLASH_DURATION) {
+                t = SPLASH_DURATION
+                break
+            }
+            t = elapsed
         }
         onFinished()
     }
@@ -92,12 +130,48 @@ fun SplashOverlay(onFinished: () -> Unit, modifier: Modifier = Modifier) {
         val unitDp = minOf(maxWidth, maxHeight) / 1080f
         val iconSize = unitDp * 190f
         val aurora = g.aurora
+        // 固定柔光背景：与时间无关，放在单独节点里只绘制一次；径向渐变在 drawWithCache 中缓存。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val unit = min(size.width, size.height) / 1080f
+                    val glowR = 820f * unit
+                    val centers = List(aurora.size) { i ->
+                        Offset(
+                            x = cx + AURORA_OFFSET_X[i % AURORA_OFFSET_X.size] * size.width * 0.7f,
+                            y = cy + AURORA_OFFSET_Y[i % AURORA_OFFSET_Y.size] * size.height * 0.42f,
+                        )
+                    }
+                    val brushes = List(aurora.size) { i ->
+                        Brush.radialGradient(
+                            colors = listOf(
+                                aurora[i].copy(alpha = 0.42f),
+                                aurora[i].copy(alpha = 0.16f),
+                                Color.Transparent,
+                            ),
+                            center = centers[i],
+                            radius = glowR * 0.9f,
+                        )
+                    }
+                    onDrawBehind {
+                        for (i in brushes.indices) {
+                            drawCircle(
+                                brush = brushes[i],
+                                radius = glowR * 0.9f,
+                                center = centers[i],
+                            )
+                        }
+                    }
+                },
+        )
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawSplashScene(
                 t = t,
                 ink = ink,
                 ghost = ghost,
-                aurora = aurora,
                 c0 = c0,
                 c1 = c1,
                 c2 = c2,
@@ -145,8 +219,14 @@ fun SplashOverlay(onFinished: () -> Unit, modifier: Modifier = Modifier) {
 /** 启动动画总时长（秒）。 */
 internal const val SPLASH_DURATION = 3.30f
 
+/** 整屏淡出的起点（秒）；启动页会在这里等待主界面首次布局完成。 */
+internal const val SPLASH_FADE_START = 2.92f
+
 /** 撞击时刻（秒）。 */
 private const val IMPACT = 1.98f
+
+private val AURORA_OFFSET_X = floatArrayOf(-0.42f, 0.5f, -0.1f)
+private val AURORA_OFFSET_Y = floatArrayOf(-0.34f, 0.2f, 0.48f)
 
 private fun prog(t: Float, t0: Float, t1: Float): Float =
     ((t - t0) / (t1 - t0)).coerceIn(0f, 1f)
@@ -164,7 +244,7 @@ private fun lerpF(a: Float, b: Float, x: Float): Float = a + (b - a) * x
 
 /** 整屏淡出：2.92 秒前完全显示，3.30 秒完全透明。 */
 internal fun splashFade(t: Float): Float =
-    1f - easeInOutCubic(prog(t, 2.92f, SPLASH_DURATION))
+    1f - easeInOutCubic(prog(t, SPLASH_FADE_START, SPLASH_DURATION))
 
 /** 圆形图标的出现透明度：2.02 秒开始，2.26 秒全显。 */
 internal fun splashIconAlpha(t: Float): Float = easeOutCubic(prog(t, 2.02f, 2.26f))
@@ -192,6 +272,27 @@ private fun orbitColor(t: Float, c0: Color, c1: Color, c2: Color, c3: Color): Co
 
 private class OrbitPoint(val x: Float, val y: Float, val z: Float, val scale: Float)
 
+private class SplashSparkSpec(
+    val angle: Float,
+    val distance: Float,
+    val radius: Float,
+    /** 0 = ink, 1 = c3, 2 = ink/c3 半混合, 3 = c2 */
+    val tint: Int,
+)
+
+/** 冲击波火花参数（与时间无关，避免每帧创建 Triple 列表触发 GC）。 */
+private val SplashSparks = arrayOf(
+    SplashSparkSpec(-2.85f, 148f, 4.5f, 0),
+    SplashSparkSpec(-2.30f, 118f, 3.6f, 1),
+    SplashSparkSpec(2.72f, 156f, 4.2f, 0),
+    SplashSparkSpec(2.15f, 112f, 3.4f, 2),
+    SplashSparkSpec(-1.45f, 102f, 3.0f, 3),
+    SplashSparkSpec(1.42f, 108f, 3.2f, 1),
+    SplashSparkSpec(-0.58f, 94f, 2.8f, 0),
+    SplashSparkSpec(0.62f, 96f, 3.0f, 2),
+    SplashSparkSpec(3.08f, 168f, 3.5f, 1),
+)
+
 /** 倾斜椭圆轨道上的一点：先绕 X 轴倾斜、再绕 Z 轴斜切，最后做轻微透视缩放。 */
 private fun projectOrbit(theta: Float, rx: Float, ry: Float, tiltX: Float, rollZ: Float): OrbitPoint {
     val lx = rx * cos(theta)
@@ -208,7 +309,6 @@ private fun DrawScope.drawSplashScene(
     t: Float,
     ink: Color,
     ghost: Color,
-    aurora: List<Color>,
     c0: Color,
     c1: Color,
     c2: Color,
@@ -218,22 +318,6 @@ private fun DrawScope.drawSplashScene(
     val cy = size.height / 2f
     val unit = min(size.width, size.height) / 1080f
     val fade = splashFade(t)
-
-    // ---- 背景柔光：主题色三团 aurora，随主题（含冬日）变化 ----
-    val glowR = 820f * unit
-    aurora.forEachIndexed { i, color ->
-        val ox = cx + listOf(-0.42f, 0.5f, -0.1f)[i] * size.width * 0.7f
-        val oy = cy + listOf(-0.34f, 0.2f, 0.48f)[i] * size.height * 0.42f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(color.copy(alpha = 0.42f), color.copy(alpha = 0.16f), Color.Transparent),
-                center = Offset(ox, oy),
-                radius = glowR * 0.9f,
-            ),
-            radius = glowR * 0.9f,
-            center = Offset(ox, oy),
-        )
-    }
 
     // ---- 撞击后的物理：圆环后坐 / 弹性放大 / 闪光 ----
     val dtImp = t - IMPACT
@@ -470,27 +554,21 @@ private fun DrawScope.drawSplashScene(
                 style = Stroke(width = lerpF(3f, 0.5f, pWave2) * unit),
             )
         }
-        val sparks = listOf(
-            Triple(-2.85f, 148f, 4.5f) to ink,
-            Triple(-2.30f, 118f, 3.6f) to c3,
-            Triple(2.72f, 156f, 4.2f) to ink,
-            Triple(2.15f, 112f, 3.4f) to lerp(ink, c3, 0.5f),
-            Triple(-1.45f, 102f, 3.0f) to c2,
-            Triple(1.42f, 108f, 3.2f) to c3,
-            Triple(-0.58f, 94f, 2.8f) to ink,
-            Triple(0.62f, 96f, 3.0f) to lerp(ink, c3, 0.5f),
-            Triple(3.08f, 168f, 3.5f) to c3,
-        )
         val pSpark = easeOutQuart(prog(dtImp, 0f, 0.44f))
         val aSpark = (1f - easeInCubic(prog(dtImp, 0.08f, 0.44f))) * fade
         if (aSpark > 0.005f) {
-            sparks.forEach { (spec, color) ->
-                val (ang, spd, r) = spec
-                val dist = lerpF(42f, 42f + spd, pSpark) * unit
+            for (spark in SplashSparks) {
+                val color = when (spark.tint) {
+                    0 -> ink
+                    1 -> c3
+                    2 -> lerp(ink, c3, 0.5f)
+                    else -> c2
+                }
+                val dist = lerpF(42f, 42f + spark.distance, pSpark) * unit
                 drawCircle(
                     color = color.copy(alpha = aSpark * 0.92f),
-                    radius = (r * lerpF(1f, 0.25f, pSpark) * unit).coerceAtLeast(0.8f),
-                    center = Offset(cx + cos(ang) * dist, cy + sin(ang) * dist),
+                    radius = (spark.radius * lerpF(1f, 0.25f, pSpark) * unit).coerceAtLeast(0.8f),
+                    center = Offset(cx + cos(spark.angle) * dist, cy + sin(spark.angle) * dist),
                 )
             }
         }
@@ -646,25 +724,12 @@ private fun DrawScope.drawSweepArc(
 
 /** 画一个可旋转的椭圆团（用来做被挤压 / 拉伸的光点）。 */
 private fun DrawScope.drawOvalBlob(center: Offset, rx: Float, ry: Float, rotationDeg: Float, color: Color) {
-    val rot = Math.toRadians(rotationDeg.toDouble())
-    val c = cos(rot).toFloat()
-    val s = sin(rot).toFloat()
-    // 在旋转后的坐标系里按圆来画：椭圆用路径的二次贝塞尔近似
-    val path = androidx.compose.ui.graphics.Path()
-    val k = 0.5522848f
-    fun pt(x: Float, y: Float): Offset {
-        // 先把椭圆点 (x, y) 旋转再平移
-        return Offset(center.x + x * c - y * s, center.y + x * s + y * c)
+    // 直接旋转画布后画标准椭圆，避免每帧分配 Path 引发 GC 卡顿。
+    rotate(degrees = rotationDeg, pivot = center) {
+        drawOval(
+            color = color,
+            topLeft = Offset(center.x - rx, center.y - ry),
+            size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f),
+        )
     }
-    path.moveTo(pt(rx, 0f).x, pt(rx, 0f).y)
-    var p = pt(rx, ry * k)
-    path.cubicTo(p.x, p.y, pt(rx * k, ry).x, pt(rx * k, ry).y, pt(0f, ry).x, pt(0f, ry).y)
-    p = pt(-rx * k, ry)
-    path.cubicTo(p.x, p.y, pt(-rx, ry * k).x, pt(-rx, ry * k).y, pt(-rx, 0f).x, pt(-rx, 0f).y)
-    p = pt(-rx, -ry * k)
-    path.cubicTo(p.x, p.y, pt(-rx * k, -ry).x, pt(-rx * k, -ry).y, pt(0f, -ry).x, pt(0f, -ry).y)
-    p = pt(rx * k, -ry)
-    path.cubicTo(p.x, p.y, pt(rx, -ry * k).x, pt(rx, -ry * k).y, pt(rx, 0f).x, pt(rx, 0f).y)
-    path.close()
-    drawPath(path, color)
 }
