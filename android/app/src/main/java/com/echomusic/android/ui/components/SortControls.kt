@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
@@ -55,11 +56,14 @@ fun GlassSortPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onBounds: ((Rect) -> Unit)? = null,
+    visible: Boolean = true,
 ) {
     val g = LocalGlassColors.current
     Row(
         modifier = modifier
             .height(40.dp)
+            // 菜单展开期间保留布局位置，但让按钮隐藏：面板从这个矩形展开，相当于按钮本身变成了菜单。
+            .graphicsLayer { alpha = if (visible) 1f else 0f }
             .onGloballyPositioned { coordinates -> onBounds?.invoke(coordinates.boundsInWindow()) }
             .glassBackground(RoundedCornerShape(50), strong = true, elevation = 8.dp)
             .liquidClickable(shape = RoundedCornerShape(50), onClick = onClick)
@@ -102,6 +106,7 @@ fun SortDialog(
     descendingHint: String = "在所选排序方式上反向排列",
     expanded: Boolean = true,
     anchor: Rect? = null,
+    onMenuVisibilityChanged: ((Boolean) -> Unit)? = null,
 ) {
     if (anchor != null) {
         GlassAnchoredMenu(
@@ -109,6 +114,7 @@ fun SortDialog(
             anchor = anchor,
             onDismiss = onDismiss,
             width = 250.dp,
+            onVisibilityChanged = onMenuVisibilityChanged,
         ) {
             SortMenuContent(
                 options = options,

@@ -97,6 +97,8 @@ fun PlaylistScreen(
     var showSongSort by remember { mutableStateOf(false) }
     // 排序胶囊在窗口坐标里的位置：弹出菜单从这里形变展开
     var sortAnchor by remember { mutableStateOf<Rect?>(null) }
+    // 菜单实际渲染期间隐藏排序胶囊：面板就是从它当前位置长出来的
+    var sortMenuVisible by remember { mutableStateOf(false) }
     val shown = remember(songs, songSort, songDesc) { applyPlaylistSongs(songs, songSort, songDesc) }
 
     val scope = rememberCoroutineScope()
@@ -242,6 +244,7 @@ fun PlaylistScreen(
                                         descending = songDesc,
                                         onClick = { showSongSort = true },
                                         onBounds = { sortAnchor = it },
+                                        visible = !sortMenuVisible,
                                     )
                                 }
                             }
@@ -312,6 +315,7 @@ fun PlaylistScreen(
         onDismiss = { showSongSort = false },
         expanded = showSongSort,
         anchor = sortAnchor,
+        onMenuVisibilityChanged = { sortMenuVisible = it },
     )
 }
 

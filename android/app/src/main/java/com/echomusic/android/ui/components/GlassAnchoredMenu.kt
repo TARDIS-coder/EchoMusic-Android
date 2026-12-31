@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
@@ -97,23 +98,28 @@ fun GlassAnchoredMenu(
     onDismiss: () -> Unit,
     width: Dp = 250.dp,
     cornerRadius: Dp = 32.dp,
+    onVisibilityChanged: ((Boolean) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val progress = remember { Animatable(0f) }
     var rendered by remember { mutableStateOf(false) }
+    var panelDrawn by remember { mutableStateOf(false) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var panelSize by remember { mutableStateOf(IntSize.Zero) }
     val ready = anchor != null &&
         rootSize.width > 0 && rootSize.height > 0 &&
         panelSize.width > 0 && panelSize.height > 0
 
-    LaunchedEffect(expanded, ready, anchor) {
+    LaunchedEffect(expanded, ready, panelDrawn, anchor) {
         if (expanded) {
-            rendered = true
-            if (ready) {
-                // Dialog 的首次 attach / 首帧绘制可能晚于状态变化：先等两帧，让 p=0（面板正好与触发胶囊重合）
-                // 真正画到屏幕上，再启动形变。没有这一步时，首次打开的手机会直接看到弹簧末尾甚至终点。
-                withFrameNanos { }
+            if (!rendered) {
+                rendered = true
+                panelDrawn = false
+            } else if (ready && panelDrawn) {
+                // 面板已经以 p=0（完全覆盖触发胶囊）真正画到屏幕上，此时才启动弹簧形变。
+                // 用「首帧已绘制」回调而不是固定等几帧：Dialog 首次建窗慢的手机上也不会把动画吃掉。
+                onVisibilityChanged?.invoke(true)
+                // 先让触发胶囊隐藏的状态落到下一帧，再开始放大面板，避免胶囊从面板旁边露出来一帧。
                 withFrameNanos { }
                 // 打开：形状轻微过冲（damping 0.72），内容跟着形状进度显影
                 progress.animateTo(
@@ -136,8 +142,10 @@ fun GlassAnchoredMenu(
                 ),
             )
             rendered = false
+            panelDrawn = false
             rootSize = IntSize.Zero
             panelSize = IntSize.Zero
+            onVisibilityChanged?.invoke(false)
         }
     }
 
@@ -163,12 +171,17 @@ fun GlassAnchoredMenu(
                     panelSize = panelSize,
                     onRootSize = { rootSize = it },
                     onPanelSize = { panelSize = it },
+                    onPanelDrawn = { panelDrawn = true },
                     onDismiss = onDismiss,
                     content = content,
                 )
             }
         }
     }
+}
+
+private class DrawOnce {
+    var fired: Boolean = false
 }
 
 /** 让透明 Dialog 真正铺满整屏并关掉系统遮罩，保证锚点坐标与主窗口一致、动画不出现压暗层。 */
@@ -209,6 +222,7 @@ private fun AnchoredMenuPanel(
     panelSize: IntSize,
     onRootSize: (IntSize) -> Unit,
     onPanelSize: (IntSize) -> Unit,
+    onPanelDrawn: () -> Unit,
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -269,6 +283,7 @@ private fun AnchoredMenuPanel(
     val radiusDp = with(density) { localRadiusPx.toDp() }
     val shape = RoundedCornerShape(radiusDp)
     val reveal = menuContentReveal(p)
+    val drawOnce = remember { DrawOnce() }
 
     Box(
         modifier = Modifier
@@ -292,6 +307,16 @@ private fun AnchoredMenuPanel(
                     translationY = topPx - targetY
                     // 首次测量完成前保持不可见：避免用 0 尺寸算出的缩放闪一帧
                     alpha = if (rootSize.width > 0 && panelSize.width > 0) 1f else 0f
+                }
+                .drawWithContent {
+                    drawContent()
+                    if (!drawOnce.fired &&
+                        rootSize.width > 0 && rootSize.height > 0 &&
+                        panelSize.width > 0 && panelSize.height > 0
+                    ) {
+                        drawOnce.fired = true
+                        onPanelDrawn()
+                    }
                 }
                 .shadow(
                     elevation = 20.dp,

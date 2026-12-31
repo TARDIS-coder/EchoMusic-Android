@@ -95,6 +95,8 @@ fun MyPlaylistsPane(
     var showSort by remember { mutableStateOf(false) }
     // 排序胶囊在窗口坐标里的位置：弹出菜单从这里形变展开
     var sortAnchor by remember { mutableStateOf<Rect?>(null) }
+    // 菜单实际渲染期间隐藏排序胶囊：面板就是从它当前位置长出来的
+    var sortMenuVisible by remember { mutableStateOf(false) }
     val sortedLocal = remember(localPlaylists, sort, desc) { applyLocalPlaylistSort(localPlaylists, sort, desc) }
     val sortedKugou = remember(playlists, sort, desc) { applyPlaylistSort(playlists, sort, desc) }
 
@@ -158,6 +160,7 @@ fun MyPlaylistsPane(
                             descending = desc,
                             onClick = { showSort = true },
                             onBounds = { sortAnchor = it },
+                            visible = !sortMenuVisible,
                         )
                     }
                 }
@@ -364,6 +367,7 @@ fun MyPlaylistsPane(
         onDismiss = { showSort = false },
         expanded = showSort,
         anchor = sortAnchor,
+        onMenuVisibilityChanged = { sortMenuVisible = it },
     )
 }
 
