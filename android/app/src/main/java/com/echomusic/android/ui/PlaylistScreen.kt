@@ -56,6 +56,7 @@ import com.echomusic.android.data.storageKey
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.ErrorBox
+import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.GlassSortPill
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.SongRow
@@ -387,7 +388,7 @@ private fun PlaylistHeader(
         }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(
+                        GlassButton(
                 onClick = onPlayAll,
                 modifier = Modifier
                     .weight(1f)

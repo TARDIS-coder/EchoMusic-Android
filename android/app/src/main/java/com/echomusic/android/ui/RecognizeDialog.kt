@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -299,9 +299,7 @@ private fun MicPulse(active: Boolean, level: Float) {
         Box(
             modifier = Modifier
                 .size(66.dp)
-                .clip(CircleShape)
-                .background(g.glassBgLight)
-                .border(1.5.dp, g.glassBorder, CircleShape),
+                .glassBackground(CircleShape, light = true, elevation = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

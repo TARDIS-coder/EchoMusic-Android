@@ -54,6 +54,7 @@ import com.echomusic.android.data.ArtistInfo
 import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.SongRow
 import com.echomusic.android.ui.components.focusRing
@@ -217,7 +218,7 @@ fun ArtistScreen(
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        Button(
+                            GlassButton(
                             onClick = {
                                 if (songs.isNotEmpty()) playback.playAll(songs, 0, "artist:${artist.authorId}")
                             },

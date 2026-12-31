@@ -35,7 +35,9 @@ import com.echomusic.android.data.PlaylistImporter
 import com.echomusic.android.data.Session
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassPanel
+import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.GlassTextField
 import com.echomusic.android.ui.components.LocalPageTopInset
 import androidx.compose.foundation.layout.PaddingValues
 
@@ -107,7 +109,7 @@ fun ImportScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                 )
                 Spacer(Modifier.height(16.dp))
-                OutlinedTextField(
+                GlassTextField(
                     value = input,
                     onValueChange = {
                         input = it
@@ -131,7 +133,7 @@ fun ImportScreen(
                     )
                 }
                 Spacer(Modifier.height(16.dp))
-                Button(
+                GlassButton(
                     onClick = startImport,
                     enabled = !busy && input.isNotBlank(),
                     shape = RoundedCornerShape(50),
@@ -196,8 +198,8 @@ fun ImportScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(12.dp))
-                        Button(
-                            onClick = { onImported(imported.playlist) },
+                    GlassButton(
+                        onClick = { onImported(imported.playlist) },
                             shape = RoundedCornerShape(50),
                         ) {
                             Text("查看歌单")

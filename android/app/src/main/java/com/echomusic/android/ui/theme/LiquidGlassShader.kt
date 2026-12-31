@@ -289,7 +289,7 @@ data class UltraGlassSpec(
 )
 
 // 三档强度：0 = 小胶囊 / 小 chip（light），1 = 普通卡片，2 = 强卡片（strong）。
-// 2.2.0：向 CurrentMusicX 液态底栏的「清透薄玻璃」配方靠拢 —— 约 2.4–4dp 霜化、24–44dp 镜片折射、
+// 2.2.0：向 CurrentMusicX 液态底栏的「清透薄玻璃」配方靠拢 —— 约 1.8–3dp 霜化、24–44dp 镜片折射、
 // 40% 左右的表面着色、0.56–0.60 的高亮轮廓；比旧版更通透、亮边更清晰，同时保留主题色自适应。
 private val SaturationLight = floatArrayOf(1.70f, 1.95f, 2.15f)
 private val SaturationDark = floatArrayOf(2.10f, 2.40f, 2.60f)
@@ -302,7 +302,8 @@ private val BevelDp = floatArrayOf(16f, 20f, 24f)
 private val Dispersion = floatArrayOf(1.4f, 3.2f, 5.0f)
 private val RimFrost = floatArrayOf(0.5f, 0.9f, 1.0f)
 private val RimWidthDp = floatArrayOf(1.2f, 1.3f, 1.3f)
-private val FrostSigmaDp = floatArrayOf(2.4f, 3.2f, 4.0f)
+// 2.2.0 再降一档模糊：玻璃本体更清透，底下的列表 / 封面细节更容易辨认，折射与亮边仍然保留
+private val FrostSigmaDp = floatArrayOf(1.8f, 2.4f, 3.0f)
 private val FallbackRefractionAmountDp = floatArrayOf(24f, 26f, 30f)
 // 玻璃整体略提亮（与底栏胶囊白色底层的提亮感一致）
 private const val GlassBrightness = 1.03f

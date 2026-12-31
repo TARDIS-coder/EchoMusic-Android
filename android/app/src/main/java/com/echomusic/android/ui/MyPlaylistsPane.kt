@@ -54,6 +54,8 @@ import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.GlassSortPill
+import com.echomusic.android.ui.components.GlassTextField
+import com.echomusic.android.ui.components.GlassTonalButton
 import com.echomusic.android.ui.components.LocalBottomContentInset
 import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.SortDialog
@@ -126,11 +128,11 @@ fun MyPlaylistsPane(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilledTonalButton(onClick = onOpenImport, shape = RoundedCornerShape(50)) {
+            GlassTonalButton(onClick = onOpenImport, shape = RoundedCornerShape(50)) {
                         Text("导入外部歌单")
                     }
                     if (session.loggedIn) {
-                        FilledTonalButton(
+            GlassTonalButton(
                             onClick = {
                                 newPlaylistName = ""
                                 showCreatePlaylist = true
@@ -285,7 +287,7 @@ fun MyPlaylistsPane(
             onDismissRequest = { if (!busy) showCreatePlaylist = false },
             title = { Text("新建歌单") },
             text = {
-                OutlinedTextField(
+                GlassTextField(
                     value = newPlaylistName,
                     onValueChange = { newPlaylistName = it },
                     singleLine = true,

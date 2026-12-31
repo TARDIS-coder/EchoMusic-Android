@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -439,7 +440,11 @@ private fun PillButton(
             .then(
                 if (filled) {
                     Modifier
-                        .background(Brush.horizontalGradient(ctaColors(g)), shape)
+                        .glassBackground(shape, strong = true, elevation = 8.dp)
+                        .background(
+                            Brush.horizontalGradient(ctaColors(g).map { it.copy(alpha = 0.86f) }),
+                            shape,
+                        )
                         .border(1.dp, Color.White.copy(alpha = 0.26f), shape)
                 } else {
                     Modifier.glassBackground(shape, elevation = 6.dp)
@@ -453,14 +458,43 @@ private fun PillButton(
     }
 }
 
-/** 主按钮 / 强调文字用的主题色深渐变（aurora 压暗，保证白字对比度）。 */
+/**
+ * 主按钮 / 徽标 / 进度条用的主题色深渐变：先压暗，再按亮度兜底，
+ * 保证浅色 / 纯白 / 纯黄等主题下叠白字仍有足够对比度。
+ */
 private fun ctaColors(g: GlassColors): List<Color> {
     val deep = Color(0xFF161A2E)
-    return listOf(
-        lerp(g.aurora[0], deep, 0.38f),
-        lerp(g.aurora[1], deep, 0.44f),
-        lerp(g.aurora[2], deep, 0.42f),
-    )
+    val mixes = floatArrayOf(0.38f, 0.44f, 0.42f)
+    return g.aurora.mapIndexed { i, c -> darkenForWhite(lerp(c, deep, mixes[i])) }
+}
+
+/**
+ * 浅色玻璃上的主题色文字 / 渐变字：深色模式下把主题强调色提亮，
+ * 避免之前「深色渐变字写在深色玻璃上」看不清；浅色模式下复用已压暗的 [ctaColors]。
+ */
+private fun accentTextColors(g: GlassColors): List<Color> {
+    if (g.ink.luminance() <= 0.5f) return ctaColors(g)
+    return g.aurora.map { lightenForDarkSurface(it) }
+}
+
+/** 把颜色压到足够深，保证叠在上面的白字有可读对比度（目标相对亮度 ≤ 0.14）。 */
+private fun darkenForWhite(color: Color, maxLuminance: Float = 0.14f): Color {
+    var c = color
+    repeat(10) {
+        if (c.luminance() <= maxLuminance) return c
+        c = lerp(c, Color(0xFF0B1020), 0.20f)
+    }
+    return c
+}
+
+/** 把主题强调色提亮到深色表面上可读的亮度（目标相对亮度 ≥ 0.45）。 */
+private fun lightenForDarkSurface(color: Color, minLuminance: Float = 0.45f): Color {
+    var c = color
+    repeat(10) {
+        if (c.luminance() >= minLuminance) return c
+        c = lerp(c, Color.White, 0.20f)
+    }
+    return c
 }
 
 // ==================== 有新版本：撕页转场 + 新版本区 ====================
@@ -495,7 +529,7 @@ private fun DownloadProgressBar(
                     .fillMaxHeight()
                     .fillMaxWidth(animated.coerceAtLeast(0.02f))
                     .clip(shape)
-                    .background(Brush.horizontalGradient(ctaColors(g))),
+                    .background(Brush.horizontalGradient(accentTextColors(g))),
             )
         } else {
             val transition = rememberInfiniteTransition(label = "dl-indeterminate")
@@ -505,7 +539,7 @@ private fun DownloadProgressBar(
                 animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
                 label = "dl-phase",
             )
-            val colors = remember(g) { ctaColors(g) }
+            val colors = remember(g) { accentTextColors(g) }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -855,7 +889,7 @@ private fun HeroBlock(
             Text(
                 text = info.versionName.ifBlank { "v${info.versionCode}" },
                 style = TextStyle(
-                    brush = Brush.linearGradient(ctaColors(g), start = Offset.Zero, end = Offset(520f, 60f)),
+                    brush = Brush.linearGradient(accentTextColors(g), start = Offset.Zero, end = Offset(520f, 60f)),
                     fontSize = 48.sp,
                     lineHeight = 54.sp,
                     fontWeight = FontWeight.Bold,
@@ -884,9 +918,7 @@ private fun HeroBlock(
                 meta.forEach { line ->
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(g.glassBgLight)
-                            .border(1.dp, g.glassBorder.copy(alpha = 0.55f), RoundedCornerShape(50))
+                            .glassBackground(RoundedCornerShape(50), light = true, elevation = 2.dp)
                             .padding(horizontal = 9.dp, vertical = 4.dp),
                     ) {
                         Text(
@@ -1085,10 +1117,12 @@ private fun VersionCardFace(
             val w = size.width
             val h = size.height
             val px = 1.dp.toPx()
+            // 柔光斑也用压暗后的海报底色，避免纯白 / 纯黄等亮主题把白字冲淡
+            val soft = posterColors(g)
             // 右上 / 左下两团主题色柔光（不透明底上的色彩层次）
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(g.aurora[1].copy(alpha = 0.82f), Color.Transparent),
+                    colors = listOf(soft[1].copy(alpha = 0.82f), Color.Transparent),
                     center = Offset(w * 0.88f, h * 0.14f),
                     radius = w * 0.80f,
                 ),
@@ -1097,7 +1131,7 @@ private fun VersionCardFace(
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(g.aurora[2].copy(alpha = 0.52f), Color.Transparent),
+                    colors = listOf(soft[2].copy(alpha = 0.52f), Color.Transparent),
                     center = Offset(w * 0.06f, h * 0.92f),
                     radius = w * 0.74f,
                 ),
@@ -1194,7 +1228,9 @@ private fun VersionCardFace(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .height(26.dp)
-                    .glassBackground(RoundedCornerShape(50), light = true, elevation = 2.dp)
+                    // 这张卡是不透明的深色海报，小标不能采样卡片外的主背景（浅色主题下会把白字冲没）
+                    .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(50))
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1271,7 +1307,8 @@ private fun VersionCardFace(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .height(30.dp)
-                    .glassBackground(RoundedCornerShape(50), light = true, elevation = 3.dp)
+                    .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(50))
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1436,7 +1473,8 @@ private fun WinterPosterFace(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .height(26.dp)
-                    .glassBackground(RoundedCornerShape(50), light = true, elevation = 2.dp)
+                    .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(50))
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1613,7 +1651,7 @@ private const val TAU = 6.2831855f
 /** 海报底色：主题色柔光斑（aurora）压暗成不透明的深色渐变，保证白字可读、卡面不透。 */
 private fun posterColors(g: GlassColors): List<Color> {
     val deep = Color(0xFF161A2E)
-    return g.aurora.map { lerp(it, deep, 0.52f).copy(alpha = 1f) }
+    return g.aurora.map { darkenForWhite(lerp(it, deep, 0.52f).copy(alpha = 1f)) }
 }
 
 /**
@@ -1857,8 +1895,7 @@ private fun NotesCard(
             if (items.isNotEmpty()) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(g.glassBgLight)
+                        .glassBackground(RoundedCornerShape(50), light = true, elevation = 2.dp)
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
                     Text(
@@ -1878,7 +1915,7 @@ private fun NotesCard(
         } else {
             for (index in items.indices) {
                 val line = items[index]
-                val accent = ctaColors(g)[index % 3]
+                val accent = accentTextColors(g)[index % 3]
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1929,7 +1966,7 @@ private fun HighlightsRow(
                     .width(4.dp)
                     .height(14.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Brush.verticalGradient(ctaColors(g))),
+                    .background(Brush.verticalGradient(accentTextColors(g))),
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -1971,7 +2008,7 @@ private fun HighlightsRow(
 @Composable
 private fun HighlightCard(g: GlassColors, index: Int, text: String, modifier: Modifier = Modifier) {
     val accent = g.aurora[index % g.aurora.size]
-    val deep = ctaColors(g)[index % 3]
+    val deep = accentTextColors(g)[index % 3]
     val shape = RoundedCornerShape(20.dp)
     Box(
         modifier = modifier

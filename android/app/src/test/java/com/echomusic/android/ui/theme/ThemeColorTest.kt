@@ -32,6 +32,8 @@ class ThemeColorTest {
     @Test
     fun pureColorBackgroundUsesSingleHue() {
         val red = paletteForSolid(ThemeColor.PURE_RED.seed, dark = false)
+        assertEquals("纯色主题的背景必须是单一平色，不能再有第三段渐变", 1, red.gradient.toSet().size)
+        assertEquals("纯色主题的强调色也只能是同一颜色", 1, red.aurora.toSet().size)
         for (c in red.gradient + red.aurora) {
             val hsl = rgbToHsl(c)
             assertTrue("纯红背景应保持红色相: ${hsl.h}", hsl.h < 6f || hsl.h > 354f)
@@ -45,6 +47,25 @@ class ThemeColorTest {
     }
 
     @Test
+    fun everySolidThemeIsOneFlatColorInBothModes() {
+        ThemeColor.solidColors.forEach { color ->
+            listOf(false, true).forEach { dark ->
+                val palette = paletteForSolid(color.seed, dark)
+                assertEquals(
+                    "${color.label} 的背景不能有渐变（dark=$dark）",
+                    1,
+                    palette.gradient.toSet().size,
+                )
+                assertEquals(
+                    "${color.label} 的强调色也只能是单一颜色（dark=$dark）",
+                    1,
+                    palette.aurora.toSet().size,
+                )
+            }
+        }
+    }
+
+    @Test
     fun solidGlassTokensOnlyReplaceBackdrop() {
         val white = GlassTokens.forSolid(ThemeColor.PURE_WHITE.seed, dark = false)
         val base = GlassTokens.Light
@@ -52,6 +73,7 @@ class ThemeColorTest {
         assertEquals(base.glassBgStrong, white.glassBgStrong)
         assertEquals(base.glassBorder, white.glassBorder)
         assertEquals(base.ink, white.ink)
+        assertTrue(white.solid)
         assertNotEquals(base.gradient, white.gradient)
         assertNotEquals(base.aurora, white.aurora)
     }

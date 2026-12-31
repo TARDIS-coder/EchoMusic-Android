@@ -66,6 +66,7 @@ import com.echomusic.android.ui.components.LoadingBox
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.GlassTextField
 import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.theme.glassBackground
 
@@ -355,10 +356,11 @@ private fun CommentInputBar(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = onText,
-                    modifier = Modifier.weight(1f),
+            GlassTextField(
+                value = text,
+                onValueChange = onText,
+                modifier = Modifier.weight(1f),
+                useGlass = false,
                     placeholder = {
                         Text(
                             text = if (loggedIn) "说点什么…" else "登录后可发表评论",
@@ -530,8 +532,7 @@ private fun CommentItem(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .glassBackground(RoundedCornerShape(12.dp), light = true, elevation = 4.dp)
                         .padding(vertical = 2.dp),
                 ) {
                     replyState.items.forEach { reply ->

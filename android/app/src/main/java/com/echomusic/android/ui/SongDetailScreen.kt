@@ -67,6 +67,9 @@ import com.echomusic.android.ui.components.CoverImage
 import kotlinx.coroutines.launch
 import java.util.Locale
 import com.echomusic.android.ui.components.GlassDialog
+import com.echomusic.android.ui.components.GlassButton
+import com.echomusic.android.ui.components.GlassTextField
+import com.echomusic.android.ui.components.GlassTonalButton
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.GlassPage
@@ -218,7 +221,7 @@ fun SongDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Button(
+                    GlassButton(
                         onClick = { playback.playAll(listOf(song), 0) },
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f),
@@ -227,7 +230,7 @@ fun SongDetailScreen(
                         Spacer(Modifier.width(4.dp))
                         Text("播放")
                     }
-                    FilledTonalButton(
+                    GlassTonalButton(
                         onClick = { playback.playNext(listOf(song)) },
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f),
@@ -358,7 +361,7 @@ fun SongDetailScreen(
             text = {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
+                        GlassTextField(
                             value = newPlaylistName,
                             onValueChange = { newPlaylistName = it },
                             singleLine = true,

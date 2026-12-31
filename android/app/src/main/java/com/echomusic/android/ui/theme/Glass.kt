@@ -60,6 +60,8 @@ data class GlassColors(
     val highlight: Color,
     val gradient: List<Color>,
     val aurora: List<Color>,
+    /** 纯色主题：背景为单一平涂色，不绘制渐变与极光柔光斑。 */
+    val solid: Boolean = false,
 )
 
 object GlassTokens {
@@ -110,7 +112,7 @@ object GlassTokens {
     /** 纯色主题：单一色相的干净背景，不混入其它色相。 */
     fun forSolid(seed: Color, dark: Boolean): GlassColors {
         val palette = paletteForSolid(seed, dark)
-        return of(dark).copy(gradient = palette.gradient, aurora = palette.aurora)
+        return of(dark).copy(gradient = palette.gradient, aurora = palette.aurora, solid = true)
     }
 }
 
@@ -275,7 +277,7 @@ private fun Modifier.liquidGlass(
     val highlightAlpha = if (dark) 0.45f else 0.85f
     // 兜底路径的薄白把深色主题的暗 tint 提亮，避免变成一块深色玻璃；亮边用主题化 rim 色。
     val surfaceTint = if (dark) lerp(theme.tint, Color.White, 0.72f) else theme.tint
-    val blurRadius = if (strong) 7.dp else 5.dp
+    val blurRadius = if (strong) 6.dp else 4.dp
     val refraction = if (strong) 30.dp else 22.dp
     return base.drawBackdrop(
         backdrop = backdrop,
@@ -348,24 +350,32 @@ private fun DrawScope.drawShapeBorder(shape: Shape, brush: Brush, strokeWidth: F
  */
 @Composable
 fun rememberCanvasGlassBackdrop(): Backdrop {
-    val dark = LocalGlassColors.current.ink.luminance() > 0.5f
+    val g = LocalGlassColors.current
+    val dark = g.ink.luminance() > 0.5f
+    val solid = g.solid
+    val solidColor = g.gradient.first()
     val theme = LocalLiquidGlassTheme.current
-    val onDraw: DrawScope.() -> Unit = remember(dark, theme) {
+    val onDraw: DrawScope.() -> Unit = remember(dark, theme, solid, solidColor) {
         {
-            val base = if (dark) {
-                listOf(Color(0xFF10131B), Color(0xFF181C26), Color(0xFF0C0F16))
+            if (solid) {
+                // 纯色主题的独立窗口同样只铺一块平色，不画渐变 / 柔光斑
+                drawRect(solidColor)
             } else {
-                listOf(Color(0xFFE6EAF3), Color(0xFFF3F5FA), Color(0xFFDFE4EF))
+                val base = if (dark) {
+                    listOf(Color(0xFF10131B), Color(0xFF181C26), Color(0xFF0C0F16))
+                } else {
+                    listOf(Color(0xFFE6EAF3), Color(0xFFF3F5FA), Color(0xFFDFE4EF))
+                }
+                drawRect(Brush.linearGradient(base))
+                val w = size.width
+                val h = size.height
+                val r = maxOf(w, h)
+                val light = lerp(if (dark) Color(0xFF8E9DBB) else Color.White, theme.rim, 0.35f)
+                val shade = lerp(if (dark) Color(0xFF272D3C) else Color(0xFFC6CFE2), theme.tint, 0.45f)
+                drawAuroraBlob(light, Offset(w * 0.16f, h * 0.12f), r * 0.62f, if (dark) 0.5f else 0.9f)
+                drawAuroraBlob(shade, Offset(w * 0.88f, h * 0.86f), r * 0.7f, if (dark) 0.85f else 0.5f)
+                drawAuroraBlob(theme.glow, Offset(w * 0.82f, h * 0.08f), r * 0.5f, if (dark) 0.28f else 0.20f)
             }
-            drawRect(Brush.linearGradient(base))
-            val w = size.width
-            val h = size.height
-            val r = maxOf(w, h)
-            val light = lerp(if (dark) Color(0xFF8E9DBB) else Color.White, theme.rim, 0.35f)
-            val shade = lerp(if (dark) Color(0xFF272D3C) else Color(0xFFC6CFE2), theme.tint, 0.45f)
-            drawAuroraBlob(light, Offset(w * 0.16f, h * 0.12f), r * 0.62f, if (dark) 0.5f else 0.9f)
-            drawAuroraBlob(shade, Offset(w * 0.88f, h * 0.86f), r * 0.7f, if (dark) 0.85f else 0.5f)
-            drawAuroraBlob(theme.glow, Offset(w * 0.82f, h * 0.08f), r * 0.5f, if (dark) 0.28f else 0.20f)
         }
     }
     return rememberCanvasBackdrop(onDraw)
@@ -426,42 +436,45 @@ fun GlassBackdrop(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(g.gradient)),
+            .background(if (g.solid) SolidColor(g.gradient.first()) else Brush.linearGradient(g.gradient)),
     ) {
-        AuroraBlob(
-            color = g.aurora[0],
-            size = 220.dp * scale,
-            intensity = boost,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .offset(x = (-50).dp, y = 50.dp),
-        )
-        AuroraBlob(
-            color = g.aurora[1],
-            size = 240.dp * scale,
-            intensity = boost,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 60.dp, y = 290.dp),
-        )
-        AuroraBlob(
-            color = g.aurora[2],
-            size = 220.dp * scale,
-            intensity = boost,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .offset(x = 25.dp, y = (-160).dp),
-        )
-        // 液态玻璃下再加一团完全由主题色派生的光晕：换主题色时玻璃的折射内容与高光一起联动
-        if (liquid) {
+        // 纯色主题：只保留一块平涂底色，不铺任何极光 / 主题色柔光斑
+        if (!g.solid) {
             AuroraBlob(
-                color = theme.glow,
-                size = 300.dp,
-                intensity = 0.42f,
+                color = g.aurora[0],
+                size = 220.dp * scale,
+                intensity = boost,
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(x = 40.dp, y = (-110).dp),
+                    .align(Alignment.TopStart)
+                    .offset(x = (-50).dp, y = 50.dp),
             )
+            AuroraBlob(
+                color = g.aurora[1],
+                size = 240.dp * scale,
+                intensity = boost,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 60.dp, y = 290.dp),
+            )
+            AuroraBlob(
+                color = g.aurora[2],
+                size = 220.dp * scale,
+                intensity = boost,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = 25.dp, y = (-160).dp),
+            )
+            // 液态玻璃下再加一团完全由主题色派生的光晕：换主题色时玻璃的折射内容与高光一起联动
+            if (liquid) {
+                AuroraBlob(
+                    color = theme.glow,
+                    size = 300.dp,
+                    intensity = 0.42f,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(x = 40.dp, y = (-110).dp),
+                )
+            }
         }
     }
 }

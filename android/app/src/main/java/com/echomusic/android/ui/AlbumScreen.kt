@@ -45,6 +45,7 @@ import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.ErrorBox
+import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.SongRow
 import com.echomusic.android.ui.components.focusRing
@@ -163,7 +164,7 @@ fun AlbumScreen(
                                 )
                             }
                             Spacer(Modifier.height(14.dp))
-                            Button(
+                            GlassButton(
                                 onClick = { if (songs.isNotEmpty()) playback.playAll(songs, 0, "album:${album.albumId}") },
                                 enabled = songs.isNotEmpty(),
                                 shape = RoundedCornerShape(50),

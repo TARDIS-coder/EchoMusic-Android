@@ -296,7 +296,7 @@ fun ErrorBox(message: String, modifier: Modifier = Modifier, onRetry: () -> Unit
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(14.dp))
-            Button(onClick = onRetry, shape = RoundedCornerShape(50)) {
+        GlassButton(onClick = onRetry, shape = RoundedCornerShape(50)) {
                 Text("重试")
             }
         }

@@ -197,9 +197,9 @@ fun LiquidNavBar(
                     backdrop = backdrop,
                     shape = { barShape },
                     effects = {
-                        // 与 CurrentMusicX 的 musicGlassMaterial 一致：提饱和 → 4dp 模糊 → 24dp 镜片折射
+                        // 与 CurrentMusicX 的 musicGlassMaterial 同源：提饱和 → 3dp 轻模糊 → 24dp 镜片折射
                         vibrancy()
-                        blur(radius = 4.dp.toPx())
+                        blur(radius = 3.dp.toPx())
                         lens(
                             refractionHeight = 24.dp.toPx(),
                             refractionAmount = 24.dp.toPx(),
@@ -268,7 +268,7 @@ fun LiquidNavBar(
                     effects = {
                         // 选中胶囊与整条底栏共用同一套薄玻璃配方；拖动时仍由 graphicsLayer 做液体拉伸
                         vibrancy()
-                        blur(radius = 4.dp.toPx())
+                        blur(radius = 3.dp.toPx())
                         lens(
                             refractionHeight = 24.dp.toPx(),
                             refractionAmount = 24.dp.toPx(),

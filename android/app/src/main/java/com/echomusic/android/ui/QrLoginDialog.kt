@@ -40,6 +40,8 @@ import com.echomusic.android.core.Format
 import com.echomusic.android.data.MusicRepository
 import com.echomusic.android.data.QrKey
 import com.echomusic.android.data.Session
+import com.echomusic.android.ui.components.GlassButton
+import com.echomusic.android.ui.components.GlassOutlinedButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import com.echomusic.android.ui.theme.glassBackground
@@ -149,10 +151,10 @@ fun QrLoginDialog(repo: MusicRepository, onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { tick++ }, shape = RoundedCornerShape(50)) {
+                GlassOutlinedButton(onClick = { tick++ }, shape = RoundedCornerShape(50)) {
                         Text("刷新二维码")
                     }
-                    Button(onClick = onDismiss, shape = RoundedCornerShape(50)) {
+                GlassButton(onClick = onDismiss, shape = RoundedCornerShape(50)) {
                         Text("关闭")
                     }
                 }

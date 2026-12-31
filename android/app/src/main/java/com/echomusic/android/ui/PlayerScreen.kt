@@ -165,6 +165,7 @@ import com.echomusic.android.player.AudioFx
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.player.PlayerUiState
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.GlassSheet
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.AuroraBlob
@@ -172,6 +173,7 @@ import com.echomusic.android.ui.theme.GlassColors
 import com.echomusic.android.ui.theme.LocalBackdrop
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glass
+import com.echomusic.android.ui.theme.glassBackground
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
@@ -614,8 +616,9 @@ private fun rememberPlayerPalette(): PlayerPalette {
     return remember(g, primary) {
         val dark = g.ink.luminance() > 0.5f
         // 强调色渐变：主题色 → 紫 → 粉（对应参考页面进度条 / 主按钮的蓝紫粉渐变）
-        val accentB = lerp(primary, Color(0xFF8B5CFF), 0.62f)
-        val accentC = lerp(primary, Color(0xFFFF5B9C), 0.62f)
+        // 纯色主题不混入紫 / 粉，保持单一主题色
+        val accentB = if (g.solid) primary else lerp(primary, Color(0xFF8B5CFF), 0.62f)
+        val accentC = if (g.solid) primary else lerp(primary, Color(0xFFFF5B9C), 0.62f)
         if (dark) {
             PlayerPalette(
                 g = g,
@@ -625,7 +628,11 @@ private fun rememberPlayerPalette(): PlayerPalette {
                 ink3 = g.inkSecondary.copy(alpha = 0.62f),
                 // 半透明蒙层：直接透出 AppRoot 统一的全局背景（渐变 + 柔光斑），不再自铺一层不透明底
                 bg = listOf(Color(0x59141726), Color(0x26141726), Color(0x73141726)),
-                blob = listOf(g.aurora[0], g.aurora[1], g.aurora[2], lerp(g.aurora[2], Color(0xFFFF9A3D), 0.5f)),
+                blob = if (g.solid) {
+                    List(4) { g.aurora[0] }
+                } else {
+                    listOf(g.aurora[0], g.aurora[1], g.aurora[2], lerp(g.aurora[2], Color(0xFFFF9A3D), 0.5f))
+                },
                 blobIntensity = 0.72f,
                 accent = primary,
                 accentGrad = listOf(primary, accentB, accentC),
@@ -647,7 +654,11 @@ private fun rememberPlayerPalette(): PlayerPalette {
                 ink2 = g.inkSecondary,
                 ink3 = lerp(g.inkSecondary, Color.White, 0.42f),
                 bg = listOf(Color(0x99FFFFFF), Color(0x4DFFFFFF), Color(0x8CFFFFFF)),
-                blob = listOf(g.aurora[0], g.aurora[1], g.aurora[2], lerp(g.aurora[2], Color(0xFFFF9A3D), 0.55f)),
+                blob = if (g.solid) {
+                    List(4) { g.aurora[0] }
+                } else {
+                    listOf(g.aurora[0], g.aurora[1], g.aurora[2], lerp(g.aurora[2], Color(0xFFFF9A3D), 0.55f))
+                },
                 blobIntensity = 0.66f,
                 accent = primary,
                 accentGrad = listOf(primary, accentB, accentC),
@@ -2485,7 +2496,8 @@ private fun ImmersiveLyricList(
                             brush = Brush.radialGradient(
                                 colors = listOf(
                                     p.accent.copy(alpha = 0.16f),
-                                    lerp(p.accent, Color(0xFF8B5CFF), 0.6f).copy(alpha = 0.07f),
+                                    if (p.g.solid) p.accent.copy(alpha = 0.07f)
+                                    else lerp(p.accent, Color(0xFF8B5CFF), 0.62f).copy(alpha = 0.07f),
                                     Color.Transparent,
                                 ),
                                 center = Offset(size.width / 2f, size.height / 2f),
@@ -2957,9 +2969,7 @@ private fun LyricsSheet(
                     onValueChange = { keyword = it },
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(50))
-                        .background(g.glassBgLight)
-                        .border(1.dp, g.glassBorder, RoundedCornerShape(50))
+                        .glassBackground(RoundedCornerShape(50), light = true, elevation = 4.dp)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = g.ink),
@@ -2976,7 +2986,7 @@ private fun LyricsSheet(
                     },
                 )
                 Spacer(Modifier.width(8.dp))
-                Button(
+                GlassButton(
                     onClick = { if (keyword.isNotBlank()) onSearch(keyword) },
                     enabled = keyword.isNotBlank() && !loading,
                     shape = RoundedCornerShape(50),
@@ -3004,9 +3014,7 @@ private fun LyricsSheet(
                 onValueChange = onFilterText,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(g.glassBgLight)
-                    .border(1.dp, g.glassBorder, RoundedCornerShape(12.dp))
+                    .glassBackground(RoundedCornerShape(12.dp), light = true, elevation = 4.dp)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 textStyle = MaterialTheme.typography.bodySmall.copy(color = g.ink),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -3025,7 +3033,7 @@ private fun LyricsSheet(
                 },
             )
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onApplyFilter, shape = RoundedCornerShape(50)) { Text("应用过滤规则") }
+            GlassButton(onClick = onApplyFilter, shape = RoundedCornerShape(50)) { Text("应用过滤规则") }
         }
     }
 }
@@ -3036,8 +3044,9 @@ private fun LyricsSheet(
 @Composable
 private fun SpectrumBars(bars: List<Float>, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
-    val second = lerp(accent, Color(0xFF8B5CFF), 0.62f)
-    val third = lerp(accent, Color(0xFFFF5B9C), 0.62f)
+    val solid = LocalGlassColors.current.solid
+    val second = if (solid) accent else lerp(accent, Color(0xFF8B5CFF), 0.62f)
+    val third = if (solid) accent else lerp(accent, Color(0xFFFF5B9C), 0.62f)
     Canvas(modifier = modifier) {
         val n = bars.size
         if (n == 0) return@Canvas

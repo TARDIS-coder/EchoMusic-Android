@@ -75,40 +75,33 @@ internal fun paletteForSeed(seed: Color, dark: Boolean): GlassPalette {
 }
 
 /**
- * 纯色主题的背景色板：只使用种子色的同一个色相，不再做多色相偏移。
- * 纯白 / 纯黑这类无色相种子走轻微偏冷的灰白（深色下为灰黑暗调），
- * 让「纯色主题」也有层次，同时把颜色表现留给玻璃 tint / 高光 / 交互。
+ * 纯色主题的背景色板：整个页面只使用**一个平涂底色**（gradient 里三份完全相同，不再有渐变）；
+ * 背景也不绘制极光 / 光斑。aurora 只作为同一色相的单色强调色，供按钮、进度条等控件引用，
+ * 不再承担背景柔光。
+ *
+ * 纯白 / 纯黑这类无色相种子在浅色下走中性白 / 近白，深色下走纯黑 / 深灰；
+ * 有色种子则用同一个色相派生平涂底色（浅色模式为明亮平色，深色模式为深色平色）。
  */
 internal fun paletteForSolid(seed: Color, dark: Boolean): GlassPalette {
     val base = rgbToHsl(seed)
-    val neutral = base.s < 0.06f || seed.luminance() < 0.02f
-    val hue = if (neutral) 220f else base.h
-    val sat = if (neutral) 0.10f else base.s.coerceIn(0f, 1f)
-    return if (dark) {
-        GlassPalette(
-            gradient = listOf(
-                hsl(hue, sat * 0.18f, 0.075f),
-                hsl(hue, sat * 0.28f, 0.110f),
-                hsl(hue, sat * 0.22f, 0.135f),
-            ),
-            aurora = listOf(
-                hsl(hue, sat * 0.40f, 0.30f),
-                hsl(hue, sat * 0.50f, 0.40f),
-                hsl(hue, sat * 0.32f, 0.26f),
-            ),
-        )
-    } else {
-        GlassPalette(
-            gradient = listOf(
-                hsl(hue, sat * 0.12f, 0.985f),
-                hsl(hue, sat * 0.20f, 0.945f),
-                hsl(hue, sat * 0.14f, 0.965f),
-            ),
-            aurora = listOf(
-                hsl(hue, sat * 0.58f, 0.84f),
-                hsl(hue, sat * 0.72f, 0.76f),
-                hsl(hue, sat * 0.45f, 0.88f),
-            ),
-        )
+    val neutral = base.s < 0.06f
+    val hue = base.h
+    val surface = when {
+        !dark && seed.luminance() > 0.95f -> Color.White
+        !dark && neutral -> hsl(220f, 0.03f, 0.965f)
+        !dark -> hsl(hue, (base.s * 0.55f).coerceAtMost(0.58f), 0.90f)
+        dark && seed.luminance() < 0.02f -> Color.Black
+        dark && neutral -> hsl(220f, 0.04f, 0.065f)
+        else -> hsl(hue, (base.s * 0.45f).coerceAtMost(0.48f), 0.10f)
     }
+    val accent = when {
+        !dark && neutral -> hsl(220f, 0.10f, 0.36f)
+        !dark -> hsl(hue, (base.s * 0.82f).coerceAtMost(0.86f), 0.44f)
+        dark && neutral -> hsl(220f, 0.08f, 0.78f)
+        else -> hsl(hue, (base.s * 0.72f).coerceAtMost(0.78f), 0.68f)
+    }
+    return GlassPalette(
+        gradient = listOf(surface, surface, surface),
+        aurora = listOf(accent, accent, accent),
+    )
 }

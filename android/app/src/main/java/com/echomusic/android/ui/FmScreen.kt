@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,8 +52,10 @@ import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.ErrorBox
+import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.focusRing
+import com.echomusic.android.ui.theme.glassBackground
 import com.echomusic.android.ui.components.GlassPage
 
 private const val FM_SOURCE = "fm"
@@ -183,9 +185,9 @@ fun FmScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(68.dp)
-                                        .clip(CircleShape)
                                         .focusRing(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary)
+                                        .glassBackground(CircleShape, strong = true, elevation = 8.dp)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.60f), CircleShape)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
@@ -249,7 +251,7 @@ fun FmScreen(
                             enabled = song != null,
                         ) { Text("不感兴趣") }
                         Spacer(Modifier.weight(1f))
-                        Button(
+                            GlassButton(
                             onClick = onOpenPlayer,
                             shape = RoundedCornerShape(50),
                         ) { Text("打开播放器") }

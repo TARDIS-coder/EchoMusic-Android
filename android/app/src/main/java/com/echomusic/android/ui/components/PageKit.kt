@@ -385,7 +385,7 @@ fun GlassSegmentedTabs(
                                 effects = {
                                     // 与液态底栏同源：提饱和 → 4dp 模糊 → 镜片折射
                                     vibrancy()
-                                    blur(radius = 4.dp.toPx())
+                        blur(radius = 3.dp.toPx())
                                     lens(
                                         refractionHeight = 18.dp.toPx(),
                                         refractionAmount = 24.dp.toPx(),
