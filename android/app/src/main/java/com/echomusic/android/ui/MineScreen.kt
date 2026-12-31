@@ -2,6 +2,7 @@ package com.echomusic.android.ui
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +64,10 @@ import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glassBackground
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
+import com.echomusic.android.R
+import com.echomusic.android.ui.theme.LocalAnime
 
 /**
  * 「我的」页：按参考设计（我的页面.html）用 Compose 原生重绘 ——
@@ -361,6 +365,27 @@ private fun ProfileCover(session: SessionInfo) {
                                 Color.Transparent,
                                 Color.Black.copy(alpha = 0.16f),
                                 Color.Black.copy(alpha = 0.46f),
+                            ),
+                        ),
+                    ),
+            )
+        } else if (LocalAnime.current) {
+            Image(
+                painter = painterResource(R.drawable.anime_grey_poster),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.28f),
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.22f),
                             ),
                         ),
                     ),

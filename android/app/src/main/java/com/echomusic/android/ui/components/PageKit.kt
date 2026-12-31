@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -78,9 +79,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.echomusic.android.data.AppStyle
 import com.echomusic.android.ui.theme.LocalBackdrop
+import com.echomusic.android.ui.theme.AnimeTheme
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.LocalGlassStyle
 import com.echomusic.android.ui.theme.LocalLiquidGlassTheme
+import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.theme.LocalWinter
 import com.echomusic.android.ui.theme.glassBackground
 import com.kyant.backdrop.drawBackdrop
@@ -141,6 +144,10 @@ fun GlassSceneScaffold(
     overlay: @Composable BoxScope.() -> Unit,
     content: @Composable (topInset: Dp) -> Unit,
 ) {
+    if (LocalAnime.current) {
+        AnimeSceneScaffold(modifier = modifier, overlay = overlay, content = content)
+        return
+    }
     val ambient = LocalBackdrop.current
     val scene = rememberLayerBackdrop()
     val combined = if (ambient != null) rememberCombinedBackdrop(ambient, scene) else null
@@ -171,6 +178,34 @@ fun GlassSceneScaffold(
     }
 }
 
+/** 白猫日和的页面场景：与旧玻璃版一样测量悬浮层高度，但不录制任何 backdrop。 */
+@Composable
+private fun AnimeSceneScaffold(
+    modifier: Modifier = Modifier,
+    overlay: @Composable BoxScope.() -> Unit,
+    content: @Composable (topInset: Dp) -> Unit,
+) {
+    var overlayHeightPx by remember { mutableIntStateOf(0) }
+    val overlayHeight = with(LocalDensity.current) { overlayHeightPx.toDp() }
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalPageTopInset provides overlayHeight) {
+                content(overlayHeight)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .onSizeChanged { overlayHeightPx = it.height }
+                .consumeOverlayTouches(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter, content = overlay)
+        }
+    }
+}
+
 /**
  * 统一页面顶栏（2.2.0 液态玻璃版）：一条 54dp 高的悬浮玻璃胶囊，内含圆形返回按钮、
  * 标题 / 可选副标题与右侧操作。所有二级页面共用它，让页面节奏与悬浮底栏保持一致。
@@ -185,6 +220,18 @@ fun PageTopBar(
     backDescription: String = "返回",
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    if (LocalAnime.current) {
+        AnimePageTopBar(
+            title = title,
+            onBack = onBack,
+            modifier = modifier,
+            subtitle = subtitle,
+            backIcon = backIcon,
+            backDescription = backDescription,
+            trailing = trailing,
+        )
+        return
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -241,6 +288,76 @@ fun PageTopBar(
     }
 }
 
+/** 白猫日和的二级页面顶栏：不走玻璃胶囊，改为可直接压在页面背景上的纸感标题栏。 */
+@Composable
+private fun AnimePageTopBar(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    subtitle: String?,
+    backIcon: ImageVector,
+    backDescription: String,
+    trailing: (@Composable RowScope.() -> Unit)?,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .height(54.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(AnimeTheme.Card)
+                    .border(1.dp, AnimeTheme.Line, CircleShape)
+                    .clickable(onClick = onBack)
+                    .focusRing(CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = backIcon,
+                    contentDescription = backDescription,
+                    tint = AnimeTheme.Ink,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Pets,
+                    contentDescription = null,
+                    tint = AnimeTheme.Blue,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = AnimeTheme.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AnimeTheme.InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 20.dp),
+                )
+            }
+        }
+        trailing?.invoke(this)
+    }
+}
+
 /**
  * 详情页统一外壳：居中 + 最大宽度 + 状态栏留白。
  *
@@ -261,6 +378,20 @@ fun GlassPage(
     maxWidth: Dp = PAGE_MAX_WIDTH,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalAnime.current) {
+        AnimePage(
+            title = title,
+            onBack = onBack,
+            modifier = modifier,
+            subtitle = subtitle,
+            backIcon = backIcon,
+            backDescription = backDescription,
+            trailing = trailing,
+            maxWidth = maxWidth,
+            content = content,
+        )
+        return
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -291,6 +422,49 @@ fun GlassPage(
     }
 }
 
+/** 白猫日和的详情页外壳：顶栏和内容在同一列布局中，内容从新顶栏下方开始。 */
+@Composable
+private fun AnimePage(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    subtitle: String?,
+    backIcon: ImageVector,
+    backDescription: String,
+    trailing: (@Composable RowScope.() -> Unit)?,
+    maxWidth: Dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(modifier)
+            .statusBarsPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(modifier = Modifier.widthIn(max = maxWidth).fillMaxSize()) {
+            AnimePageTopBar(
+                title = title,
+                onBack = onBack,
+                subtitle = subtitle,
+                backIcon = backIcon,
+                backDescription = backDescription,
+                trailing = trailing,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp)
+                    .height(1.dp)
+                    .background(AnimeTheme.Line.copy(alpha = 0.72f)),
+            )
+            CompositionLocalProvider(LocalPageTopInset provides 0.dp) {
+                Column(modifier = Modifier.fillMaxSize(), content = content)
+            }
+        }
+    }
+}
+
 /**
  * 液态玻璃分段切换条（收藏页的「我的收藏 / 我的歌单」、设置页顶栏的分类、搜索类型、歌手页 tab 共用）。
  *
@@ -312,6 +486,10 @@ fun GlassSegmentedTabs(
     elevation: Dp = 4.dp,
 ) {
     if (labels.isEmpty()) return
+    if (LocalAnime.current) {
+        AnimeSegmentedTabs(labels = labels, selected = selected, onSelect = onSelect, modifier = modifier)
+        return
+    }
     val g = LocalGlassColors.current
     val dark = g.ink.luminance() > 0.5f
     val accent = MaterialTheme.colorScheme.primary
@@ -519,6 +697,55 @@ fun GlassSegmentedTabs(
                         }
                     },
             )
+        }
+    }
+}
+
+/** 白猫日和的分段条：白色纸卡底 + 雾蓝选中胶囊，不再使用液态拖动动画和 backdrop。 */
+@Composable
+private fun AnimeSegmentedTabs(
+    labels: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val index = selected.coerceIn(0, labels.lastIndex)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(AnimeTheme.Card)
+            .border(1.dp, AnimeTheme.Line, RoundedCornerShape(18.dp))
+            .padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        labels.forEachIndexed { i, label ->
+            val active = i == index
+            val bg by animateColorAsState(
+                targetValue = if (active) AnimeTheme.BluePale else Color.Transparent,
+                animationSpec = tween(180),
+                label = "anime-seg-bg",
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(bg)
+                    .focusRing(RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Tab) { onSelect(i) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) AnimeTheme.BlueDark else AnimeTheme.InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

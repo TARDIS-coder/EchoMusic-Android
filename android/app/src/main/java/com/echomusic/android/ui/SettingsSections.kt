@@ -41,12 +41,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.BuildConfig
 import com.echomusic.android.core.Format
+import com.echomusic.android.data.AppTheme
 import com.echomusic.android.data.AppStyle
 import com.echomusic.android.data.NavBarStyle
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.ThemeColor
 import com.echomusic.android.data.ThemeColorGroup
-import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.player.AudioFx
 import com.echomusic.android.player.AudioOutputs
 import com.echomusic.android.player.EqPreset
@@ -240,22 +240,22 @@ private fun FxSliderRow(
 @Composable
 fun ThemeColorSettingRow() {
     val color by Session.themeColorFlow.collectAsStateWithLifecycle()
-    val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
+    val appTheme by Session.appThemeFlow.collectAsStateWithLifecycle()
     var show by remember { mutableStateOf(false) }
-    val winter = themeMode == ThemeMode.WINTER
+    val locked = appTheme != AppTheme.DEFAULT
     val gradientActive = color.group == ThemeColorGroup.GRADIENT
     SettingRow(
         title = "渐变主题色",
-        value = if (winter) "冬日冰蓝（固定）" else if (gradientActive) color.label else "未启用",
-        subtitle = if (winter) {
-            "冬日主题自带冰雪配色，不受主题色影响；切回其它主题后恢复所选主题色"
+        value = if (locked) "${appTheme.label}（接管）" else if (gradientActive) color.label else "未启用",
+        subtitle = if (locked) {
+            "${appTheme.label}应用主题自带固定配色；切回「默认」后恢复所选主题色"
         } else {
             "多色相渐变与彩色柔光，强调液态玻璃的流动感；与下方纯色主题独立"
         },
-        onClick = if (winter) null else ({ show = true }),
-        showChevron = !winter,
+        onClick = if (locked) null else ({ show = true }),
+        showChevron = !locked,
     )
-    if (show && !winter) {
+    if (show && !locked) {
         GlassDialog(
             onDismissRequest = { show = false },
             title = { Text("渐变主题色") },
@@ -290,22 +290,22 @@ fun ThemeColorSettingRow() {
 @Composable
 fun PureThemeColorSettingRow() {
     val color by Session.themeColorFlow.collectAsStateWithLifecycle()
-    val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
+    val appTheme by Session.appThemeFlow.collectAsStateWithLifecycle()
     var show by remember { mutableStateOf(false) }
-    val winter = themeMode == ThemeMode.WINTER
+    val locked = appTheme != AppTheme.DEFAULT
     val solidActive = color.group == ThemeColorGroup.SOLID
     SettingRow(
         title = "纯色主题色",
-        value = if (winter) "冬日冰蓝（固定）" else if (solidActive) color.label else "未启用",
-        subtitle = if (winter) {
-            "冬日主题自带冰雪配色，不受主题色影响；切回其它主题后恢复所选主题色"
+        value = if (locked) "${appTheme.label}（接管）" else if (solidActive) color.label else "未启用",
+        subtitle = if (locked) {
+            "${appTheme.label}应用主题自带固定配色；切回「默认」后恢复所选主题色"
         } else {
             "整个背景只铺一块平涂纯色，无渐变、无极光光斑；纯白为默认，纯黑自动使用深色界面"
         },
-        onClick = if (winter) null else ({ show = true }),
-        showChevron = !winter,
+        onClick = if (locked) null else ({ show = true }),
+        showChevron = !locked,
     )
-    if (show && !winter) {
+    if (show && !locked) {
         GlassDialog(
             onDismissRequest = { show = false },
             title = { Text("纯色主题色") },
@@ -364,15 +364,17 @@ private fun ThemeColorOptionRow(
 @Composable
 fun GlassStyleSettingRow() {
     val style by Session.appStyleFlow.collectAsStateWithLifecycle()
+    val appTheme by Session.appThemeFlow.collectAsStateWithLifecycle()
     var show by remember { mutableStateOf(false) }
+    val locked = appTheme != AppTheme.DEFAULT
     SettingRow(
         title = "界面质感",
-        value = style.label,
-        subtitle = style.desc,
-        onClick = { show = true },
-        showChevron = true,
+        value = if (locked) "由应用主题接管" else style.label,
+        subtitle = if (locked) "${appTheme.label}使用自己的界面材质，不再套用玻璃质感" else style.desc,
+        onClick = if (locked) null else ({ show = true }),
+        showChevron = !locked,
     )
-    if (show) {
+    if (show && !locked) {
         GlassDialog(
             onDismissRequest = { show = false },
             title = { Text("界面质感") },
@@ -420,15 +422,17 @@ fun GlassStyleSettingRow() {
 @Composable
 fun NavBarStyleSettingRow() {
     val style by Session.navBarStyleFlow.collectAsStateWithLifecycle()
+    val appTheme by Session.appThemeFlow.collectAsStateWithLifecycle()
     var show by remember { mutableStateOf(false) }
+    val locked = appTheme != AppTheme.DEFAULT
     SettingRow(
         title = "底栏风格",
-        value = style.label,
-        subtitle = style.desc,
-        onClick = { show = true },
-        showChevron = true,
+        value = if (locked) "由应用主题接管" else style.label,
+        subtitle = if (locked) "${appTheme.label}使用自己的底部导航，不再套用玻璃底栏" else style.desc,
+        onClick = if (locked) null else ({ show = true }),
+        showChevron = !locked,
     )
-    if (show) {
+    if (show && !locked) {
         GlassDialog(
             onDismissRequest = { show = false },
             title = { Text("底栏风格") },
@@ -468,6 +472,68 @@ fun NavBarStyleSettingRow() {
                 }
             },
             confirmButton = { TextButton(onClick = { show = false }) { Text("取消") } },
+        )
+    }
+}
+
+/** 设置页「应用主题」行：默认 / 冬日 / 白猫日和，选中即接管整套外观。 */
+@Composable
+fun AppThemeSettingRow() {
+    val appTheme by Session.appThemeFlow.collectAsStateWithLifecycle()
+    var show by remember { mutableStateOf(false) }
+    SettingRow(
+        title = "应用主题",
+        value = appTheme.label,
+        subtitle = appTheme.desc,
+        onClick = { show = true },
+        showChevron = true,
+    )
+    if (show) {
+        GlassDialog(
+            onDismissRequest = { show = false },
+            title = { Text("应用主题") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        text = "应用主题是一套完整外观：选中后，主题色、界面质感、底栏风格由它接管；切回「默认」即可恢复普通外观设置。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    AppTheme.entries.forEach { t ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .liquidClickable(RoundedCornerShape(12.dp)) {
+                                    Session.appTheme = t
+                                    show = false
+                                }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = t == appTheme,
+                                onClick = {
+                                    Session.appTheme = t
+                                    show = false
+                                },
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = t.label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = t.desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { show = false }) { Text("关闭") } },
         )
     }
 }

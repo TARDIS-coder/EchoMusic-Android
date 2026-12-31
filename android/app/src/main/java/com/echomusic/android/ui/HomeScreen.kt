@@ -1,6 +1,8 @@
 package com.echomusic.android.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,13 +51,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.echomusic.android.R
 import com.echomusic.android.core.AsyncState
 import com.echomusic.android.core.Format
 import com.echomusic.android.data.ChartBlock
@@ -80,6 +88,8 @@ import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.components.WinterMark
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.LocalBackdrop
+import com.echomusic.android.ui.theme.AnimeTheme
+import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.theme.glassBackground
 import com.echomusic.android.ui.theme.LocalWinter
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -153,6 +163,19 @@ private fun HomeContent(
         "Hi，${Format.greeting()}！"
     } else {
         "Hi，${session.nickname}，${Format.greeting()}！"
+    }
+
+    if (LocalAnime.current) {
+        AnimeHomeContent(
+            data = data,
+            playback = playback,
+            greeting = greeting,
+            onOpenSearch = onOpenSearch,
+            onOpenPlaylist = onOpenPlaylist,
+            onOpenFm = onOpenFm,
+            onOpenPlayer = onOpenPlayer,
+        )
+        return
     }
 
     GlassSceneScaffold(
@@ -247,6 +270,329 @@ private fun HomeContent(
             onDismiss = { showRecognize = false },
             onOpenPlayer = onOpenPlayer,
         )
+    }
+}
+
+// ==================== 白猫日和首页 ====================
+
+/**
+ * 白猫日和的首页布局：角色头像顶栏 + 大插画今日推荐卡 + 新歌 / 榜单 / 歌单。
+ * 与旧版磁盘机舞台完全分叉，不复用旧背景和玻璃顶栏。
+ */
+@Composable
+private fun AnimeHomeContent(
+    data: MainFeed,
+    playback: PlaybackController,
+    greeting: String,
+    onOpenSearch: () -> Unit,
+    onOpenPlaylist: (PlaylistSource) -> Unit,
+    onOpenFm: () -> Unit,
+    onOpenPlayer: () -> Unit,
+) {
+    val playerState by playback.state.collectAsStateWithLifecycle()
+    var showRecognize by remember { mutableStateOf(false) }
+    val daily = data.daily
+    val dailyKey = PlaylistSource.Daily().storageKey()
+    val currentInDaily = playerState.current?.id?.let { id -> daily.any { it.id == id } } == true
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 12.dp,
+            bottom = 24.dp + LocalBottomContentInset.current,
+        ),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        item {
+            AnimeHomeHeader(
+                onOpenSearch = onOpenSearch,
+                onMic = { showRecognize = true },
+            )
+        }
+        item {
+            AnimeDailyCard(
+                daily = daily,
+                greeting = greeting,
+                currentInDaily = currentInDaily,
+                isPlaying = playerState.isPlaying,
+                isBuffering = playerState.isBuffering,
+                onOpenDaily = { onOpenPlaylist(PlaylistSource.Daily()) },
+                onPlay = {
+                    when {
+                        daily.isEmpty() -> playback.notify("每日推荐暂时为空，稍后再试")
+                        currentInDaily -> playback.togglePlayPause()
+                        else -> playback.playAll(daily, 0, dailyKey)
+                    }
+                },
+            )
+        }
+        item {
+            StorySection(
+                newSongs = data.newSongs,
+                onOpenFm = onOpenFm,
+                onPlayAt = { i -> playback.playAll(data.newSongs, i) },
+                onPlayAll = {
+                    if (data.newSongs.isNotEmpty()) playback.playAll(data.newSongs, 0)
+                },
+            )
+        }
+        if (data.charts.any { it.songs.isNotEmpty() }) {
+            item {
+                ChartsSection(
+                    charts = data.charts,
+                    currentId = playerState.current?.id,
+                    onOpenBoard = { b ->
+                        onOpenPlaylist(PlaylistSource.Rank(b.rankId, b.name, b.cover, b.update))
+                    },
+                    onPlay = { block, i ->
+                        playback.playAll(block.songs, i, "rank:${block.board.rankId}")
+                    },
+                )
+            }
+        }
+        if (data.playlists.isNotEmpty()) {
+            item {
+                PlaylistsSection(
+                    playlists = data.playlists,
+                    onOpen = { p ->
+                        onOpenPlaylist(
+                            PlaylistSource.Collection(
+                                id = p.id,
+                                title = p.name,
+                                cover = p.cover,
+                                creator = p.creator,
+                                intro = p.intro,
+                                playCount = p.playCount,
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    if (showRecognize) {
+        RecognizeDialog(
+            playback = playback,
+            onDismiss = { showRecognize = false },
+            onOpenPlayer = onOpenPlayer,
+        )
+    }
+}
+
+@Composable
+private fun AnimeHomeHeader(
+    onOpenSearch: () -> Unit,
+    onMic: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.anime_grey_pawpin),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(AnimeTheme.Paper)
+                .border(1.5.dp, AnimeTheme.Card, CircleShape)
+                .border(1.dp, AnimeTheme.Line, CircleShape),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Frostune",
+                style = TextStyle(
+                    fontSize = 18.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.2.sp,
+                    color = AnimeTheme.Ink,
+                ),
+                maxLines = 1,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Pets,
+                    contentDescription = null,
+                    tint = AnimeTheme.BlueDeep,
+                    modifier = Modifier.size(11.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "白猫日和 · 今天也要好好听歌",
+                    style = TextStyle(fontSize = 10.5.sp, color = AnimeTheme.InkSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        AnimeHeaderAction(Icons.Rounded.Search, "搜索", onOpenSearch)
+        Spacer(Modifier.width(8.dp))
+        AnimeHeaderAction(Icons.Rounded.Mic, "听歌识曲", onMic)
+    }
+}
+
+@Composable
+private fun AnimeHeaderAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(AnimeTheme.Card)
+            .border(1.dp, AnimeTheme.Line, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = AnimeTheme.Ink,
+            modifier = Modifier.size(19.dp),
+        )
+    }
+}
+
+@Composable
+private fun AnimeDailyCard(
+    daily: List<Song>,
+    greeting: String,
+    currentInDaily: Boolean,
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    onOpenDaily: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    val cardShape = RoundedCornerShape(30.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(254.dp)
+            .clip(cardShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(AnimeTheme.BluePale, AnimeTheme.LavenderPale, AnimeTheme.PinkPale),
+                ),
+            )
+            .border(1.dp, AnimeTheme.Card.copy(alpha = 0.9f), cardShape)
+            .clickable(onClick = onOpenDaily),
+    ) {
+        // 背景猫爪和右下角的白色圆形，给透明立绘一个柔和的落点
+        Icon(
+            imageVector = Icons.Rounded.Pets,
+            contentDescription = null,
+            tint = AnimeTheme.Card.copy(alpha = 0.50f),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 16.dp, end = 18.dp)
+                .size(58.dp),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 2.dp, bottom = 2.dp)
+                .size(190.dp)
+                .clip(CircleShape)
+                .background(AnimeTheme.Card.copy(alpha = 0.56f)),
+        )
+        Image(
+            painter = painterResource(R.drawable.anime_grey_full),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 4.dp)
+                .height(246.dp),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxWidth(0.63f)
+                .padding(start = 20.dp, top = 16.dp, bottom = 16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Pets,
+                    contentDescription = null,
+                    tint = AnimeTheme.BlueDeep,
+                    modifier = Modifier.size(13.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = "TODAY'S MIX",
+                    style = TextStyle(
+                        fontSize = 9.sp,
+                        letterSpacing = 1.2.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AnimeTheme.BlueDeep,
+                    ),
+                )
+            }
+            Spacer(Modifier.height(7.dp))
+            Text(
+                text = "今天也来听点什么？",
+                style = TextStyle(
+                    fontSize = 21.sp,
+                    lineHeight = 27.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AnimeTheme.Ink,
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = greeting,
+                style = TextStyle(fontSize = 11.sp, color = AnimeTheme.InkSecondary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(7.dp))
+            Text(
+                text = if (daily.isEmpty()) "每日推荐正在准备中" else "每日推荐 · ${daily.size} 首",
+                style = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = AnimeTheme.BlueDark),
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(AnimeTheme.Card)
+                    .border(1.dp, AnimeTheme.Card, RoundedCornerShape(20.dp))
+                    .clickable(onClick = onPlay)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                when {
+                    isBuffering -> CircularProgressIndicator(
+                        color = AnimeTheme.BlueDeep,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    currentInDaily && isPlaying -> Icon(
+                        imageVector = Icons.Rounded.Pause,
+                        contentDescription = null,
+                        tint = AnimeTheme.BlueDeep,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    else -> PlayTriangle(color = AnimeTheme.BlueDeep, size = 12.dp)
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (currentInDaily && isPlaying) "暂停" else "开始播放",
+                    style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = AnimeTheme.BlueDeep),
+                )
+            }
+        }
     }
 }
 

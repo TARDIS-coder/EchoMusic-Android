@@ -142,6 +142,10 @@ fun Modifier.glass(
     light: Boolean = false,
     elevation: Dp = 10.dp,
 ): Modifier {
+    // 白猫日和：整套卡片改为纸质相片卡，完全绕过玻璃 / 液态材质。
+    if (LocalAnime.current) {
+        return animePaper(shape = shape, strong = strong, light = light, elevation = elevation)
+    }
     val g = LocalGlassColors.current
     val backdrop = LocalBackdrop.current
     val liquidTheme = LocalLiquidGlassTheme.current
@@ -195,6 +199,36 @@ fun Modifier.glass(
         .background(body, shape)
         .border(width = 1.2.dp, brush = rim, shape = shape)
         .snowCap(shape, seed = snowSeed, intensity = snowIntensity)
+}
+
+/**
+ * 白猫日和的纸张卡片：奶白底 + 淡雾蓝描边 + 很轻的投影，不读取主题色、不使用 backdrop。
+ * 保留调用方传入的形状，圆形按钮 / 胶囊 / 大卡片都能直接复用。
+ */
+@Composable
+private fun Modifier.animePaper(
+    shape: Shape,
+    strong: Boolean,
+    light: Boolean,
+    elevation: Dp,
+): Modifier {
+    val top = if (strong) Color.White else Color(0xFFFBFDFF)
+    val bottom = when {
+        strong -> Color(0xFFF3F8FF)
+        light -> Color(0xFFF8FBFF)
+        else -> Color(0xFFF5F9FF)
+    }
+    val border = if (strong) AnimeTheme.Blue.copy(alpha = 0.42f) else AnimeTheme.Line
+    return this
+        .shadow(
+            elevation = elevation * 0.45f,
+            shape = shape,
+            clip = false,
+            ambientColor = AnimeTheme.Shadow,
+            spotColor = AnimeTheme.Shadow,
+        )
+        .background(Brush.verticalGradient(listOf(top, bottom)), shape)
+        .border(width = if (strong) 1.25.dp else 1.dp, color = border, shape = shape)
 }
 
 /**
@@ -404,6 +438,10 @@ private fun DrawScope.drawAuroraBlob(color: Color, center: Offset, radius: Float
  */
 @Composable
 fun GlassWindow(content: @Composable () -> Unit) {
+    if (LocalAnime.current) {
+        content()
+        return
+    }
     val backdrop = rememberCanvasGlassBackdrop()
     CompositionLocalProvider(LocalBackdrop provides backdrop) { content() }
 }
@@ -428,6 +466,10 @@ fun AuroraBlob(color: Color, size: Dp, modifier: Modifier = Modifier, intensity:
  */
 @Composable
 fun GlassBackdrop(modifier: Modifier = Modifier) {
+    if (LocalAnime.current) {
+        AnimeBackdrop(modifier)
+        return
+    }
     val g = LocalGlassColors.current
     val liquid = LocalGlassStyle.current == AppStyle.LIQUID
     val theme = LocalLiquidGlassTheme.current

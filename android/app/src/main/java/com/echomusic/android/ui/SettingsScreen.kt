@@ -42,6 +42,7 @@ import coil.imageLoader
 import com.echomusic.android.BuildConfig
 import com.echomusic.android.core.Format
 import com.echomusic.android.data.DataExporter
+import com.echomusic.android.data.AppTheme
 import com.echomusic.android.data.Quality
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.ThemeMode
@@ -78,6 +79,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val quality by Session.qualityFlow.collectAsStateWithLifecycle()
     val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
+    val appTheme by Session.appThemeFlow.collectAsStateWithLifecycle()
     val session by Session.info.collectAsStateWithLifecycle()
     val speed by Session.speedFlow.collectAsStateWithLifecycle()
     val fadeEnabled by Session.fadeEnabledFlow.collectAsStateWithLifecycle()
@@ -194,16 +196,23 @@ fun SettingsScreen(
                                 SettingRow(
                                     title = "主题",
                                     value = themeMode.label,
-                                    subtitle = if (themeMode == ThemeMode.WINTER) {
-                                        "冬日：冰雪蓝白配色 + 飘雪 + 冰霜玻璃，自带主题色不受主题色影响"
+                                    subtitle = if (appTheme != AppTheme.DEFAULT) {
+                                        "由「${appTheme.label}」接管；切回「默认」后可调整明暗主题与主题色"
                                     } else {
-                                        null
+                                        "决定日常明暗；主题色在下方单独选择"
                                     },
-                                    onClick = { showTheme = true },
-                                    showChevron = true,
+                                    onClick = if (appTheme == AppTheme.DEFAULT) ({ showTheme = true }) else null,
+                                    showChevron = appTheme == AppTheme.DEFAULT,
                                 )
                                 ThemeColorSettingRow()
                                 PureThemeColorSettingRow()
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            SettingsCard {
+                                AppThemeShowcase()
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            SettingsCard {
                                 GlassStyleSettingRow()
                                 NavBarStyleSettingRow()
                             }

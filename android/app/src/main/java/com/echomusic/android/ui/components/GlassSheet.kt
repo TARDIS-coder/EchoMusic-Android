@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -22,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.echomusic.android.ui.theme.GlassWindow
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.theme.LocalWinter
 import com.echomusic.android.ui.theme.glassBackground
 
@@ -75,6 +79,13 @@ fun GlassSheet(
                 ) {
                     if (LocalWinter.current) {
                         WinterMark(size = 15.dp, color = g.inkSecondary.copy(alpha = 0.65f))
+                    } else if (LocalAnime.current) {
+                        Icon(
+                            imageVector = Icons.Rounded.Pets,
+                            contentDescription = null,
+                            tint = g.inkSecondary.copy(alpha = 0.65f),
+                            modifier = Modifier.size(18.dp),
+                        )
                     } else {
                         Box(
                             modifier = Modifier

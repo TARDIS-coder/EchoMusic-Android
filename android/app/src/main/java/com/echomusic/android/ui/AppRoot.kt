@@ -60,14 +60,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.EchoApp
 import com.echomusic.android.data.AlbumInfo
+import com.echomusic.android.data.AppTheme
 import com.echomusic.android.data.AppStyle
 import com.echomusic.android.data.ArtistInfo
 import com.echomusic.android.data.PlaylistSource
 import com.echomusic.android.data.Session
-import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.MiniPlayer
+import com.echomusic.android.ui.components.AnimeMiniPlayer
+import com.echomusic.android.ui.components.AnimeNavBar
 import com.echomusic.android.ui.components.LocalBottomContentInset
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.GlassBackdrop
@@ -159,9 +161,11 @@ fun AppRoot() {
     BackHandler(enabled = backStack.isNotEmpty()) { pop() }
 
     val appStyle by Session.appStyleFlow.collectAsStateWithLifecycle()
-    val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
-    val winter = themeMode == ThemeMode.WINTER
+    val appTheme by Session.appThemeFlow.collectAsStateWithLifecycle()
+    val winter = appTheme == AppTheme.WINTER
+    val anime = appTheme == AppTheme.ANIME
     val backdrop = rememberLayerBackdrop()
+    val effectiveAppStyle = if (appTheme == AppTheme.DEFAULT) appStyle else AppStyle.GLASS
 
     // 登录后（含冷启动恢复登录态）补拉一次账号资料：扫码登录的返回常常缺头像 / 背景图 / 昵称
     val account by Session.info.collectAsStateWithLifecycle()
@@ -180,13 +184,15 @@ fun AppRoot() {
         // 这层始终录进 LayerBackdrop：界面质感选液态玻璃时卡片用它做折射源，
         // 底栏选液态玻璃时底栏也从这里取背景（所以两种质感下都要录）。
         Box(
-            modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (anime) Modifier else Modifier.layerBackdrop(backdrop)),
         ) {
             GlassBackdrop(Modifier.fillMaxSize())
         }
         CompositionLocalProvider(
-            LocalBackdrop provides backdrop,
-            LocalGlassStyle provides appStyle,
+            LocalBackdrop provides if (anime) null else backdrop,
+            LocalGlassStyle provides effectiveAppStyle,
         ) {
         AnimatedContent(
             targetState = navEntry,
@@ -218,6 +224,7 @@ fun AppRoot() {
                     onOpenAbout = { push(Route.About) },
                     onOpenRecent = { push(Route.RecentPlay) },
                     onOpenAccount = { push(Route.Account) },
+                    appTheme = appTheme,
                 )
                 Route.RankList -> RankListScreen(
                     onBack = { pop() },
@@ -349,14 +356,18 @@ private fun MainScaffold(
     onOpenAbout: () -> Unit,
     onOpenRecent: () -> Unit,
     onOpenAccount: () -> Unit,
+    appTheme: AppTheme,
 ) {
     val context = LocalContext.current
     val container = remember { (context.applicationContext as EchoApp).container }
     val state by playback.state.collectAsStateWithLifecycle()
     val navBarStyle by Session.navBarStyleFlow.collectAsStateWithLifecycle()
     val backdrop = LocalBackdrop.current
+    val anime = appTheme == AppTheme.ANIME
     // 液态玻璃底栏需要背景层 + Android 12+（模糊），否则自动用原版玻璃导航条
-    val liquidNavBar = navBarStyle == NavBarStyle.LIQUID &&
+    // 应用主题（冬日 / 白猫日和）完全接管底栏；只有普通主题才跟随「底栏风格」。
+    val liquidNavBar = appTheme == AppTheme.DEFAULT &&
+        navBarStyle == NavBarStyle.LIQUID &&
         backdrop != null &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     // 底部悬浮栏采样源 = 全局渐变背景 + 当前 tab 的页面内容。
@@ -372,7 +383,7 @@ private fun MainScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .layerBackdrop(pageScene),
+                .then(if (anime) Modifier else Modifier.layerBackdrop(pageScene)),
         ) {
             CompositionLocalProvider(LocalBottomContentInset provides bottomInset) {
                 Box(
@@ -451,18 +462,26 @@ private fun MainScaffold(
             ) {
                 // 液态底栏 / 迷你播放器共用一块更紧凑的悬浮底座，大屏上不横跨过宽
                 Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
-                    if (state.current != null) {
-                        MiniPlayer(playback = playback, onOpen = onOpenPlayer)
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    if (liquidNavBar) {
-                        LiquidNavBar(
-                            selected = tab,
-                            onSelect = onTab,
-                            backdrop = bottomBackdrop ?: backdrop!!,
-                        )
+                    if (anime) {
+                        if (state.current != null) {
+                            AnimeMiniPlayer(playback = playback, onOpen = onOpenPlayer)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        AnimeNavBar(selected = tab, onSelect = onTab)
                     } else {
-                        GlassNavBar(selected = tab, onSelect = onTab)
+                        if (state.current != null) {
+                            MiniPlayer(playback = playback, onOpen = onOpenPlayer)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        if (liquidNavBar) {
+                            LiquidNavBar(
+                                selected = tab,
+                                onSelect = onTab,
+                                backdrop = bottomBackdrop ?: backdrop!!,
+                            )
+                        } else {
+                            GlassNavBar(selected = tab, onSelect = onTab)
+                        }
                     }
                 }
             }

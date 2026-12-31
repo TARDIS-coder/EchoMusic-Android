@@ -9,9 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -24,6 +28,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.echomusic.android.ui.theme.GlassWindow
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.theme.LocalWinter
 import com.echomusic.android.ui.theme.glassBackground
 
@@ -73,6 +78,15 @@ fun GlassDialog(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (LocalWinter.current) {
                                         WinterMark(size = 17.dp, strokeWidth = 1.4.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                    }
+                                    if (LocalAnime.current) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Pets,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
                                         Spacer(Modifier.width(8.dp))
                                     }
                                     title()

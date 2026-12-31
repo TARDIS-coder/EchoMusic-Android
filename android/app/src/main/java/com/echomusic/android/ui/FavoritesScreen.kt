@@ -1,5 +1,7 @@
 package com.echomusic.android.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,12 +39,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.echomusic.android.R
 import com.echomusic.android.core.FavoriteSort
 import com.echomusic.android.core.applyFavorites
 import com.echomusic.android.data.MusicRepository
@@ -63,6 +68,8 @@ import com.echomusic.android.ui.components.SortOption
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.AnimeTheme
+import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.theme.glassBackground
 
 /** 「收藏」页内的两个分段：我的收藏 / 我的歌单（歌单从「我的」页搬来）。 */
@@ -111,6 +118,18 @@ fun FavoritesScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (LocalAnime.current) {
+                        Image(
+                            painter = painterResource(R.drawable.anime_grey_bow),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(AnimeTheme.Paper),
+                        )
+                        Spacer(Modifier.width(9.dp))
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "收藏",

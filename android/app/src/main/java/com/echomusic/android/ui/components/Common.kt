@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,6 +53,9 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.echomusic.android.data.Song
+import com.echomusic.android.R
+import com.echomusic.android.ui.theme.AnimeTheme
+import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.theme.glassBackground
 
 /** 大屏 / 遥控器焦点可见性：可点击元素获得焦点时绘制主题色描边。 */
@@ -122,6 +126,45 @@ fun SectionHeader(
     action: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
+    if (LocalAnime.current) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Pets,
+                contentDescription = null,
+                tint = AnimeTheme.BlueDeep,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = AnimeTheme.Ink,
+                modifier = Modifier.weight(1f),
+            )
+            if (action != null && onAction != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onAction)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(action, style = MaterialTheme.typography.labelMedium, color = AnimeTheme.BlueDeep)
+                    Icon(
+                        Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = AnimeTheme.BlueDeep,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+        return
+    }
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +207,7 @@ fun SongRow(
     onFavorite: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(if (LocalAnime.current) 18.dp else 14.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -266,6 +309,34 @@ fun SongRow(
 
 @Composable
 fun LoadingBox(text: String = "加载中…", modifier: Modifier = Modifier) {
+    if (LocalAnime.current) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
+                AnimeArtCard(
+                    art = R.drawable.anime_blonde_maid,
+                    modifier = Modifier.size(width = 112.dp, height = 126.dp),
+                    contentScale = ContentScale.Fit,
+                    backgroundColor = AnimeTheme.Paper,
+                    showPaw = false,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        color = AnimeTheme.BlueDeep,
+                        strokeWidth = 2.2.dp,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AnimeTheme.InkSecondary,
+                    )
+                }
+            }
+        }
+        return
+    }
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 2.5.dp)
@@ -277,6 +348,34 @@ fun LoadingBox(text: String = "加载中…", modifier: Modifier = Modifier) {
 
 @Composable
 fun ErrorBox(message: String, modifier: Modifier = Modifier, onRetry: () -> Unit) {
+    if (LocalAnime.current) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+            ) {
+                AnimeArtCard(
+                    art = R.drawable.anime_grey_pawpin,
+                    modifier = Modifier.size(width = 126.dp, height = 136.dp),
+                    contentScale = ContentScale.Fit,
+                    backgroundColor = AnimeTheme.Paper,
+                    showPaw = false,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AnimeTheme.InkSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(10.dp))
+                GlassButton(onClick = onRetry, shape = RoundedCornerShape(50)) {
+                    Text("再试一次")
+                }
+            }
+        }
+        return
+    }
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -305,6 +404,30 @@ fun ErrorBox(message: String, modifier: Modifier = Modifier, onRetry: () -> Unit
 
 @Composable
 fun EmptyBox(text: String, modifier: Modifier = Modifier) {
+    if (LocalAnime.current) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
+            ) {
+                AnimeArtCard(
+                    art = R.drawable.anime_grey_bow,
+                    modifier = Modifier.size(width = 132.dp, height = 144.dp),
+                    contentScale = ContentScale.Fit,
+                    backgroundColor = AnimeTheme.Paper,
+                    showPaw = true,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AnimeTheme.InkSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        return
+    }
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
             Box(

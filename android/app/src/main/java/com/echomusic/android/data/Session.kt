@@ -30,13 +30,28 @@ data class SessionInfo(
 enum class ThemeMode(val label: String) {
     SYSTEM("跟随系统"),
     LIGHT("浅色"),
-    DARK("深色"),
-
-    /** 冬日主题：独立的冰雪配色（亮色冰蓝 + 飘雪 + 冰霜玻璃），不受主题色影响。 */
-    WINTER("冬日");
+    DARK("深色");
 
     companion object {
         fun fromName(name: String?): ThemeMode = entries.firstOrNull { it.name == name } ?: SYSTEM
+    }
+}
+
+/**
+ * 应用主题：独立于普通「主题 / 主题色 / 界面质感 / 底栏风格」的整套外观。
+ * - DEFAULT：使用普通主题、主题色、界面质感与底栏风格；
+ * - WINTER：冬日，固定冰雪配色、飘雪与冰霜玻璃；
+ * - ANIME：白猫日和，固定白色 + 雾蓝 + 淡紫的二次元插画界面。
+ *
+ * 选中 WINTER / ANIME 后，应用主题接管整套外观，上述普通外观设置不再生效。
+ */
+enum class AppTheme(val label: String, val desc: String) {
+    DEFAULT("默认", "使用主题明暗、主题色、界面质感与底栏风格"),
+    WINTER("冬日", "冰雪蓝白配色、飘雪与冰霜玻璃；接管整套外观"),
+    ANIME("白猫日和", "奶白、雾蓝与淡紫的日系二次元界面；接管整套外观");
+
+    companion object {
+        fun fromName(name: String?): AppTheme = entries.firstOrNull { it.name == name } ?: DEFAULT
     }
 }
 
@@ -123,6 +138,9 @@ object Session {
     private val _themeMode = MutableStateFlow(ThemeMode.SYSTEM)
     val themeModeFlow: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _appTheme = MutableStateFlow(AppTheme.DEFAULT)
+    val appThemeFlow: StateFlow<AppTheme> = _appTheme.asStateFlow()
+
     private val _themeColor = MutableStateFlow(ThemeColor.PURE_WHITE)
     val themeColorFlow: StateFlow<ThemeColor> = _themeColor.asStateFlow()
 
@@ -189,7 +207,15 @@ object Session {
         }
 
         _quality.value = Quality.fromName(prefs.getString("quality", null))
-        _themeMode.value = ThemeMode.fromName(prefs.getString("theme_mode", null))
+        val storedThemeMode = prefs.getString("theme_mode", null)
+        val storedAppTheme = prefs.getString("app_theme", null)
+        // 旧版本把「冬日」放在 theme_mode 里；读到时迁移到 app_theme，并把普通主题回退到跟随系统。
+        val legacyWinter = storedAppTheme == null && storedThemeMode == "WINTER"
+        _themeMode.value = ThemeMode.fromName(storedThemeMode)
+        _appTheme.value = if (legacyWinter) AppTheme.WINTER else AppTheme.fromName(storedAppTheme)
+        if (legacyWinter) {
+            prefs.edit().putString("app_theme", AppTheme.WINTER.name).apply()
+        }
         _themeColor.value = ThemeColor.fromName(prefs.getString("theme_color", null))
         _appStyle.value = AppStyle.fromName(prefs.getString("app_style", null))
         _navBarStyle.value = NavBarStyle.fromName(prefs.getString("nav_bar_style", null))
@@ -281,6 +307,13 @@ object Session {
         set(value) {
             _themeMode.value = value
             prefs.edit().putString("theme_mode", value.name).apply()
+        }
+
+    var appTheme: AppTheme
+        get() = _appTheme.value
+        set(value) {
+            _appTheme.value = value
+            prefs.edit().putString("app_theme", value.name).apply()
         }
 
     var themeColor: ThemeColor

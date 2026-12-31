@@ -29,6 +29,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -142,6 +143,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -160,6 +162,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import com.echomusic.android.EchoApp
+import com.echomusic.android.R
 import com.echomusic.android.core.Format
 import com.echomusic.android.core.Share
 import com.echomusic.android.core.ShareText
@@ -181,8 +184,10 @@ import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.GlassSheet
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.AuroraBlob
+import com.echomusic.android.ui.theme.AnimeBackdrop
 import com.echomusic.android.ui.theme.GlassColors
 import com.echomusic.android.ui.theme.LocalBackdrop
+import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glass
 import com.echomusic.android.ui.theme.glassBackground
@@ -327,6 +332,7 @@ fun PlayerScreen(
     val volume by Session.volumeFlow.collectAsStateWithLifecycle()
     val p = rememberPlayerPalette()
     val song = state.current
+    val anime = LocalAnime.current
 
     // 1.19.1：进入播放页时的交错入场（各区块延迟 55ms 依次淡入 + 上浮）
     var entered by remember { mutableStateOf(false) }
@@ -395,12 +401,12 @@ fun PlayerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(playerBackdrop),
+                .then(if (anime) Modifier else Modifier.layerBackdrop(playerBackdrop)),
         ) {
             PlayerAurora(p = p, song = song, modifier = Modifier.fillMaxSize())
         }
 
-        CompositionLocalProvider(LocalBackdrop provides playerBackdrop) {
+        CompositionLocalProvider(LocalBackdrop provides if (anime) null else playerBackdrop) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
@@ -897,6 +903,10 @@ private fun FluidCoverAtmosphere(
 
 @Composable
 private fun PlayerAurora(p: PlayerPalette, song: Song?, modifier: Modifier = Modifier) {
+    if (LocalAnime.current) {
+        AnimePlayerAurora(song = song, modifier = modifier)
+        return
+    }
     val transition = rememberInfiniteTransition(label = "player-aurora")
     val t1 = transition.animateFloat(
         0f, 1f,
@@ -1040,6 +1050,33 @@ private fun FloatingBlob(
     )
 }
 
+/** 白猫日和播放页背景：柔和纸感底 + 当前歌曲对应的透明角色插画。 */
+@Composable
+private fun AnimePlayerAurora(song: Song?, modifier: Modifier = Modifier) {
+    val arts = listOf(
+        R.drawable.anime_grey_bow,
+        R.drawable.anime_grey_pawpin,
+        R.drawable.anime_blonde_maid,
+        R.drawable.anime_grey_full,
+    )
+    val art = remember(song?.id) {
+        arts[((song?.id?.hashCode() ?: 0) and 0x7fffffff) % arts.size]
+    }
+    Box(modifier = modifier) {
+        AnimeBackdrop(Modifier.fillMaxSize())
+        Image(
+            painter = painterResource(art),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .fillMaxWidth(0.86f)
+                .fillMaxHeight(0.78f)
+                .graphicsLayer { alpha = 0.22f },
+        )
+    }
+}
+
 // ==================== 顶栏 ====================
 
 @Composable
@@ -1068,6 +1105,17 @@ private fun PlayerTopBar(
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (LocalAnime.current) {
+                    Image(
+                        painter = painterResource(R.drawable.anime_grey_pawpin),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
                 PlayingDot(active = isPlaying && song != null, p = p)
                 Spacer(Modifier.width(7.dp))
                 AnimatedContent(

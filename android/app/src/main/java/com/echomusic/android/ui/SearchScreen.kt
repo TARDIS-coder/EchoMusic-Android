@@ -1,6 +1,8 @@
 package com.echomusic.android.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,14 +49,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.core.Format
+import com.echomusic.android.R
 import com.echomusic.android.data.AlbumInfo
 import com.echomusic.android.data.ArtistInfo
 import com.echomusic.android.data.MusicRepository
@@ -75,6 +83,8 @@ import com.echomusic.android.ui.components.SectionHeader
 import com.echomusic.android.ui.components.SongRow
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.glassBackground
+import com.echomusic.android.ui.theme.AnimeTheme
+import com.echomusic.android.ui.theme.LocalAnime
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassSegmentedTabs
 
@@ -531,6 +541,7 @@ private fun SearchDiscover(
     onPick: (String) -> Unit,
     onClearHistory: () -> Unit,
 ) {
+    val anime = LocalAnime.current
     if (query.isNotBlank() && suggestions.isNotEmpty()) {
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalPageTopInset.current, bottom = 24.dp + LocalBottomContentInset.current)) {
             items(suggestions) { s ->
@@ -561,6 +572,58 @@ private fun SearchDiscover(
         contentPadding = PaddingValues(top = LocalPageTopInset.current, bottom = 24.dp + LocalBottomContentInset.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (anime) {
+            item(key = "anime-search-hero") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(128.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(AnimeTheme.BluePale, AnimeTheme.LavenderPale, AnimeTheme.PinkPale),
+                            ),
+                        ),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(start = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "今天想听什么？",
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontSize = 19.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    color = AnimeTheme.Ink,
+                                ),
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                text = "白猫日和 · 音乐、歌手、专辑都可以搜",
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontSize = 11.sp,
+                                    color = AnimeTheme.InkSecondary,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Image(
+                            painter = painterResource(R.drawable.anime_white_crystal),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(112.dp)
+                                .fillMaxHeight()
+                                .padding(end = 4.dp)
+                                .clip(RoundedCornerShape(24.dp)),
+                        )
+                    }
+                }
+            }
+        }
         if (history.isNotEmpty()) {
             item {
                 Column {

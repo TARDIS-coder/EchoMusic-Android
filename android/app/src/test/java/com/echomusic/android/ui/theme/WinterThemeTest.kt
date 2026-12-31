@@ -3,7 +3,7 @@ package com.echomusic.android.ui.theme
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import com.echomusic.android.data.ThemeColor
-import com.echomusic.android.data.ThemeMode
+import com.echomusic.android.data.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,9 +58,9 @@ class WinterThemeTest {
     }
 
     @Test
-    fun winterModeIsParsedFromStoredName() {
-        assertEquals(ThemeMode.WINTER, ThemeMode.fromName("WINTER"))
-        assertEquals(ThemeMode.WINTER, ThemeMode.fromName(ThemeMode.WINTER.name))
-        assertEquals("冬日", ThemeMode.WINTER.label)
+    fun winterAppThemeIsParsedFromStoredName() {
+        assertEquals(AppTheme.WINTER, AppTheme.fromName("WINTER"))
+        assertEquals(AppTheme.WINTER, AppTheme.fromName(AppTheme.WINTER.name))
+        assertEquals("冬日", AppTheme.WINTER.label)
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.echomusic.android.data.AppTheme
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.ui.AppRoot
@@ -39,15 +40,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
+            val appTheme by Session.appThemeFlow.collectAsStateWithLifecycle()
             val themeColor by Session.themeColorFlow.collectAsStateWithLifecycle()
-            val winter = themeMode == ThemeMode.WINTER
+            val winter = appTheme == AppTheme.WINTER
+            val anime = appTheme == AppTheme.ANIME
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
-                ThemeMode.WINTER -> false
                 ThemeMode.DARK -> true
             }
-            val effectiveDark = resolveDarkTheme(darkTheme, themeColor, winter)
+            val effectiveDark = resolveDarkTheme(darkTheme, themeColor, winter, anime)
             val view = LocalView.current
             SideEffect {
                 val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -56,7 +58,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !effectiveDark
                 }
             }
-            EchoTheme(darkTheme = effectiveDark, color = themeColor, winter = winter) {
+            EchoTheme(darkTheme = effectiveDark, color = themeColor, winter = winter, anime = anime) {
                 // 2.1.1 启动动画：每次冷启动播一次（同进程内旋转屏幕不重播），播完自动淡出露出主界面。
                 // 先只组合启动页，等动画快进入淡出时再组合主界面：避免首帧的主界面玻璃 / 图片 / 网络初始化
                 // 与启动动画抢主线程造成卡顿；启动页会在 2.92s 的淡出起点等主界面完成首次布局后再继续淡出。

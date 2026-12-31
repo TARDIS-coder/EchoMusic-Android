@@ -150,10 +150,15 @@ fun schemeFor(color: ThemeColor, dark: Boolean): ColorScheme =
 /**
  * 纯黑主题是一套完整的深色主题：即使系统 / 用户当前选的是浅色，也强制按深色方案渲染，
  * 否则纯黑只会变成黑色强调色 + 近白背景，看起来像「没生效」。
- * 其他主题色仍严格跟随传入的明暗模式；冬日主题单独忽略主题色。
+ * 其他主题色仍严格跟随传入的明暗模式；应用主题（冬日 / 白猫日和）单独接管外观。
  */
-fun resolveDarkTheme(darkTheme: Boolean, color: ThemeColor, winter: Boolean = false): Boolean {
-    if (winter) return false
+fun resolveDarkTheme(
+    darkTheme: Boolean,
+    color: ThemeColor,
+    winter: Boolean = false,
+    anime: Boolean = false,
+): Boolean {
+    if (winter || anime) return false
     return darkTheme || color == ThemeColor.PURE_BLACK
 }
 
@@ -176,13 +181,16 @@ fun EchoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     color: ThemeColor = ThemeColor.PURE_WHITE,
     winter: Boolean = false,
+    anime: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val effectiveDark = resolveDarkTheme(darkTheme, color, winter)
+    val effectiveDark = resolveDarkTheme(darkTheme, color, winter, anime)
     // 玻璃令牌跟随明暗与主题色：极光用设计稿色板，其它配色由种子色派生出渐变与柔光斑。
     // 冬日主题是一套独立的冰雪配色，忽略主题色（color）与深色模式。
-    val glass = remember(color, effectiveDark, winter) {
-        if (winter) {
+    val glass = remember(color, effectiveDark, winter, anime) {
+        if (anime) {
+            AnimeTheme.glass()
+        } else if (winter) {
             WinterTheme.glass()
         } else {
             when (color.group) {
@@ -191,14 +199,22 @@ fun EchoTheme(
             }
         }
     }
-    val scheme = remember(color, effectiveDark, winter) {
-        if (winter) WinterTheme.scheme() else schemeFor(color, effectiveDark)
+    val scheme = remember(color, effectiveDark, winter, anime) {
+        when {
+            anime -> AnimeTheme.scheme()
+            winter -> WinterTheme.scheme()
+            else -> schemeFor(color, effectiveDark)
+        }
     }
     // 液态玻璃的主题化令牌：冬日使用固定的冰蓝种子；其它主题跟随所选主题色与明暗。
-    val liquidGlass = remember(color, effectiveDark, winter) {
+    val liquidGlass = remember(color, effectiveDark, winter, anime) {
         LiquidGlassThemes.from(
-            seed = if (winter) WinterTheme.Primary else color.seed,
-            dark = if (winter) false else effectiveDark,
+            seed = when {
+                anime -> AnimeTheme.BlueDeep
+                winter -> WinterTheme.Primary
+                else -> color.seed
+            },
+            dark = if (winter || anime) false else effectiveDark,
             winter = winter,
         )
     }
@@ -206,10 +222,12 @@ fun EchoTheme(
         LocalGlassColors provides glass,
         LocalLiquidGlassTheme provides liquidGlass,
         LocalWinter provides winter,
+        LocalAnime provides anime,
     ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = EchoTypography,
+            shapes = if (anime) AnimeTheme.shapes else MaterialTheme.shapes,
             content = content,
         )
     }

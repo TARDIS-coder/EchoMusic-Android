@@ -41,8 +41,9 @@ object DataExporter {
 
         payload.put("preferences", JSONObject().apply {
             put("quality", Session.quality.name)
-            put("themeMode", Session.themeMode.name)
-            put("themeColor", Session.themeColor.name)
+        put("themeMode", Session.themeMode.name)
+        put("appTheme", Session.appTheme.name)
+        put("themeColor", Session.themeColor.name)
             put("appStyle", Session.appStyle.name)
             put("navBarStyle", Session.navBarStyle.name)
             put("favSort", Session.favSort.name)
