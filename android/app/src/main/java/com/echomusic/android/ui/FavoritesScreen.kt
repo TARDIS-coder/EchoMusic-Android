@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +93,8 @@ fun FavoritesScreen(
     val sort by Session.favSortFlow.collectAsStateWithLifecycle()
     val desc by Session.favDescFlow.collectAsStateWithLifecycle()
     var showSort by remember { mutableStateOf(false) }
+    // 排序胶囊在主窗口根坐标里的位置：弹出菜单从这里形变展开
+    var sortAnchor by remember { mutableStateOf<Rect?>(null) }
     val visible = remember(favorites, query, sort, desc) { applyFavorites(favorites, query, sort, desc) }
 
     // 标题 / 分段 / 搜索框整块悬浮，下面列表从玻璃底层滚过
@@ -164,7 +167,12 @@ fun FavoritesScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(8.dp))
-                        GlassSortPill(label = sort.label, descending = desc, onClick = { showSort = true })
+                        GlassSortPill(
+                            label = sort.label,
+                            descending = desc,
+                            onClick = { showSort = true },
+                            onBounds = { sortAnchor = it },
+                        )
                     }
                     Spacer(Modifier.height(10.dp))
                 }
@@ -192,17 +200,17 @@ fun FavoritesScreen(
         },
     )
 
-    if (showSort) {
-        SortDialog(
-            options = FavoriteSort.entries.map { SortOption(it.label, it.desc) },
-            selected = sort.ordinal,
-            descending = desc,
-            onSelect = { Session.favSort = FavoriteSort.entries[it] },
-            onDescendingChange = { Session.favDesc = it },
-            descendingHint = "在所选排序方式上反向排列（空歌手 / 空专辑仍排最后）",
-            onDismiss = { showSort = false },
-        )
-    }
+    SortDialog(
+        options = FavoriteSort.entries.map { SortOption(it.label, it.desc) },
+        selected = sort.ordinal,
+        descending = desc,
+        onSelect = { Session.favSort = FavoriteSort.entries[it] },
+        onDescendingChange = { Session.favDesc = it },
+        descendingHint = "在所选排序方式上反向排列（空歌手 / 空专辑仍排最后）",
+        onDismiss = { showSort = false },
+        expanded = showSort,
+        anchor = sortAnchor,
+    )
 }
 
 @Composable

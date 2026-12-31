@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,6 +93,8 @@ fun MyPlaylistsPane(
     val sort by Session.plSortFlow.collectAsStateWithLifecycle()
     val desc by Session.plDescFlow.collectAsStateWithLifecycle()
     var showSort by remember { mutableStateOf(false) }
+    // 排序胶囊在主窗口根坐标里的位置：弹出菜单从这里形变展开
+    var sortAnchor by remember { mutableStateOf<Rect?>(null) }
     val sortedLocal = remember(localPlaylists, sort, desc) { applyLocalPlaylistSort(localPlaylists, sort, desc) }
     val sortedKugou = remember(playlists, sort, desc) { applyPlaylistSort(playlists, sort, desc) }
 
@@ -154,6 +157,7 @@ fun MyPlaylistsPane(
                             label = sort.label,
                             descending = desc,
                             onClick = { showSort = true },
+                            onBounds = { sortAnchor = it },
                         )
                     }
                 }
@@ -350,17 +354,17 @@ fun MyPlaylistsPane(
         )
     }
 
-    if (showSort) {
-        SortDialog(
-            options = PlaylistSort.entries.map { SortOption(it.label, it.desc) },
-            selected = sort.ordinal,
-            descending = desc,
-            onSelect = { Session.plSort = PlaylistSort.entries[it] },
-            onDescendingChange = { Session.plDesc = it },
-            descendingHint = "在所选排序方式上反向排列（未填创建者的仍排最后）",
-            onDismiss = { showSort = false },
-        )
-    }
+    SortDialog(
+        options = PlaylistSort.entries.map { SortOption(it.label, it.desc) },
+        selected = sort.ordinal,
+        descending = desc,
+        onSelect = { Session.plSort = PlaylistSort.entries[it] },
+        onDescendingChange = { Session.plDesc = it },
+        descendingHint = "在所选排序方式上反向排列（未填创建者的仍排最后）",
+        onDismiss = { showSort = false },
+        expanded = showSort,
+        anchor = sortAnchor,
+    )
 }
 
 @Composable

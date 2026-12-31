@@ -114,6 +114,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -187,8 +189,29 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/** 只音全屏歌词的逐行动画：460ms 缩放 / 模糊、520ms 透明度，按与当前行的距离错峰 0–140ms。 */
+private val LyricMotionEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+private const val LYRIC_SCALE_MS = 460
+private const val LYRIC_ALPHA_MS = 520
+private const val LYRIC_STAGGER_MS = 140f
+
+/** 与参考实现一致的远近衰减：相邻行约 0.95，第三行约 0.90，五条以外趋于 0.86。 */
+private fun lyricDepthWeight(distance: Int): Float {
+    if (distance > 8) return 0f
+    val d = distance.toFloat()
+    return exp(-(d * d) / 9.68f)
+}
+
+/** 逐行错峰延迟：当前行立即动，越远的行越晚启动（最多 140ms）。 */
+private fun lyricStaggerMs(distance: Int): Int {
+    val t = 1f - min(distance, 5) / 5f
+    return ((1f - t * t) * LYRIC_STAGGER_MS).roundToInt()
+}
 
 /**
  * 播放页（全面重构版，Compose 原生）。
@@ -202,7 +225,7 @@ import kotlin.math.sin
  * 4. 信息区：歌名 / 歌手（点歌手进主页）+ 音质胶囊 + 右侧快速收藏；
  * 5. 迷你歌词卡：主题色短竖条 + 单行歌词（KRC 逐字扫色）+ 上滑展开；
  * 6. 底部一体化玻璃控制台：可选实时频谱 + 进度条（点按/拖动定位）+ 顺序/上一首/播放/下一首/倍速 + 评论/音效/音量/分享/队列；
- * 7. 全屏歌词层：模糊封面背景 + 封面缩略图顶栏 + 居中歌词（当前行弹簧放大、橡皮筋换行、逐字扫色）
+ * 7. 全屏歌词层：流体封面背景 + 封面缩略图顶栏 + 居中歌词（逐行错峰缩放 / 模糊 / 透明度、当前行加粗与逐字扫色）
  *    + 底部进度条与播放/暂停按钮。
  *
  * 颜色全部由 [PlayerPalette] 从主题推导，支持深浅色、8 套主题色、冬日雪顶与两种玻璃质感。
@@ -446,8 +469,11 @@ fun PlayerScreen(
             // 全屏歌词层（覆盖在主播放页之上）
             AnimatedVisibility(
                 visible = immersive && song != null,
-                enter = fadeIn(tween(280)),
-                exit = fadeOut(tween(200)),
+                enter = fadeIn(tween(320)) + scaleIn(
+                    initialScale = 0.965f,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f),
+                ),
+                exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.985f, animationSpec = tween(200)),
             ) {
                 if (song != null) {
                     ImmersiveLyrics(
@@ -742,6 +768,49 @@ private fun ArtworkAtmosphere(
                     .graphicsLayer {
                         scaleX = 1.26f
                         scaleY = 1.26f
+                        this.alpha = alpha
+                    }
+                    .blur(blurRadius),
+            )
+        }
+    }
+}
+
+/**
+ * 只音式「流体封面」氛围层：整张封面缓慢左右摇摆旋转，并随呼吸轻微放大缩小；
+ * 模糊放在缩放之后，换歌时交叉淡化（900ms 进入 / 700ms 退出）。
+ * 旋转与缩放只在 graphicsLayer 中读取动画值，不触发重组。缩放 ≥1.6 保证竖屏旋转时四角不会露底。
+ */
+@Composable
+private fun FluidCoverAtmosphere(
+    url: String?,
+    alpha: Float,
+    blurRadius: Dp,
+    sway: State<Float>,
+    breath: State<Float>,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedContent(
+        targetState = url.orEmpty(),
+        transitionSpec = { fadeIn(tween(900)) togetherWith fadeOut(tween(700)) },
+        label = "fluid-cover-atmosphere",
+        modifier = modifier,
+    ) { cover ->
+        if (cover.isBlank()) {
+            Box(modifier = Modifier.fillMaxSize())
+        } else {
+            AsyncImage(
+                model = cover,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        // 0 → +12° → 0 → -12° → 0，一圈 48s
+                        rotationZ = sin(sway.value * 2f * PI.toFloat()) * 12f
+                        val s = 1.62f + 0.12f * breath.value
+                        scaleX = s
+                        scaleY = s
                         this.alpha = alpha
                     }
                     .blur(blurRadius),
@@ -2169,12 +2238,13 @@ private fun PlayModeChip(
 // ==================== 全屏歌词 ====================
 
 /**
- * 全屏歌词背景（2.0.3 优化）：
- * - 底层：对全局背景「提饱和 + 大半径模糊（36dp）」做毛玻璃，再叠一层比原先更通透的竖向渐变
- *   （颜色更淡，让被模糊的渐变与柔光斑透出来，不再是几乎不透明的纯色幕布）；
- * - 中层：两团主题色渐变柔光（紫 / 粉）缓慢漂移 + 顶部主题色大光晕，让静态毛玻璃有「呼吸」；
- * - 边缘：顶部与底部各留一段渐隐蒙层，保证顶栏文字与底部进度条可读。
- * 动画值只在绘制阶段读取，不触发重组。
+ * 全屏歌词背景（2.2.0 只音流体风格）：
+ * - 底层：全局背景「提饱和 + 36dp 模糊」的毛玻璃与通透竖向渐变，和主播放页保持一致；
+ * - 中层：[FluidCoverAtmosphere] 让当前封面缓慢摇摆旋转、呼吸缩放，换歌交叉淡化；
+ * - 光影：四团主题色柔和光斑沿不同周期漂移（部分叠 Screen 提亮）+ 斜向流光 + 顶部主题色光晕，
+ *   近似只音 AGSL 网格渐变里不断游走的色块；纯色主题下光斑也保持单一主题色；
+ * - 可读性：封面之上先压一层低透明度主题蒙层，再叠加光斑，最外圈用上下渐隐保护顶栏与进度条。
+ * 所有动画值只在绘制 / 图层阶段读取，不触发重组。
  */
 @Composable
 private fun LyricsBackdrop(
@@ -2184,15 +2254,35 @@ private fun LyricsBackdrop(
 ) {
     val backdrop = LocalBackdrop.current
     val transition = rememberInfiniteTransition(label = "lyrics-backdrop")
-    val t1 = transition.animateFloat(
+    val b1 = transition.animateFloat(
         0f, 1f,
-        infiniteRepeatable(tween(19000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "lyrics-blob1",
+        infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "lyrics-fluid1",
     )
-    val t2 = transition.animateFloat(
+    val b2 = transition.animateFloat(
         0f, 1f,
-        infiniteRepeatable(tween(24000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "lyrics-blob2",
+        infiniteRepeatable(tween(21000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "lyrics-fluid2",
+    )
+    val b3 = transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(27000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "lyrics-fluid3",
+    )
+    val b4 = transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(34000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "lyrics-fluid4",
+    )
+    val sway = transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(48000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "lyrics-sway",
+    )
+    val breath = transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(18000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "lyrics-breath",
     )
     Box(modifier = modifier) {
         if (backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -2212,11 +2302,13 @@ private fun LyricsBackdrop(
         } else {
             Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(p.scrimGrad)))
         }
-        // 全屏歌词也带一点当前封面的模糊色彩，和主播放页保持连续
-        ArtworkAtmosphere(
+        // 流体封面：缓慢摇摆旋转 + 呼吸缩放 + 大半径模糊
+        FluidCoverAtmosphere(
             url = coverUrl,
-            alpha = if (p.dark) 0.18f else 0.12f,
-            blurRadius = 44.dp,
+            alpha = if (p.dark) 0.40f else 0.28f,
+            blurRadius = 42.dp,
+            sway = sway,
+            breath = breath,
             modifier = Modifier.fillMaxSize(),
         )
         Box(
@@ -2225,47 +2317,104 @@ private fun LyricsBackdrop(
                 .drawBehind {
                     val w = size.width
                     val h = size.height
-                    val r = minOf(w, h)
+                    // 封面之上先压一层主题蒙层，再画柔光，保证歌词始终有足够对比度
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to p.scrim.copy(alpha = if (p.dark) 0.44f else 0.34f),
+                            0.45f to p.scrim.copy(alpha = if (p.dark) 0.22f else 0.22f),
+                            1f to p.scrim.copy(alpha = if (p.dark) 0.38f else 0.30f),
+                        ),
+                    )
                     // 顶部主题色光晕
                     drawRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                p.accentGrad[0].copy(alpha = if (p.dark) 0.30f else 0.20f),
+                                p.accentGrad[0].copy(alpha = if (p.dark) 0.28f else 0.20f),
                                 Color.Transparent,
                             ),
                             center = Offset(w * 0.5f, -h * 0.03f),
                             radius = h * 0.62f,
                         ),
                     )
-                    // 漂移柔光 1（紫）
-                    val c1 = Offset(w * (0.14f + 0.22f * t1.value), h * (0.30f + 0.10f * t1.value))
+                    val blobColor = if (p.dark) 0.26f else 0.15f
+                    val blobMid = blobColor * 0.42f
+                    val blend = if (p.dark) BlendMode.Screen else BlendMode.SrcOver
+                    // 流体光斑 1：左上
+                    val c1 = Offset(w * (0.24f + 0.20f * b1.value), h * (0.30f + 0.10f * b2.value))
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                p.accentGrad[1].copy(alpha = if (p.dark) 0.26f else 0.15f),
-                                p.accentGrad[1].copy(alpha = if (p.dark) 0.10f else 0.06f),
+                                p.blob[0].copy(alpha = blobColor),
+                                p.blob[0].copy(alpha = blobMid),
                                 Color.Transparent,
                             ),
                             center = c1,
-                            radius = r * 0.92f,
+                            radius = w * 0.92f,
                         ),
-                        radius = r * 0.92f,
+                        radius = w * 0.92f,
                         center = c1,
+                        blendMode = blend,
                     )
-                    // 漂移柔光 2（粉）
-                    val c2 = Offset(w * (0.88f - 0.20f * t2.value), h * (0.74f - 0.10f * t2.value))
+                    // 流体光斑 2：右上
+                    val c2 = Offset(w * (0.80f - 0.16f * b2.value), h * (0.32f + 0.16f * b3.value))
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                p.accentGrad[2].copy(alpha = if (p.dark) 0.24f else 0.13f),
-                                p.accentGrad[2].copy(alpha = if (p.dark) 0.08f else 0.04f),
+                                p.blob[1].copy(alpha = blobColor),
+                                p.blob[1].copy(alpha = blobMid),
                                 Color.Transparent,
                             ),
                             center = c2,
-                            radius = r * 0.82f,
+                            radius = w * 0.82f,
                         ),
-                        radius = r * 0.82f,
+                        radius = w * 0.82f,
                         center = c2,
+                        blendMode = blend,
+                    )
+                    // 流体光斑 3：左下
+                    val c3 = Offset(w * (0.30f + 0.18f * b3.value), h * (0.74f - 0.10f * b1.value))
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                p.blob[2].copy(alpha = blobColor),
+                                p.blob[2].copy(alpha = blobMid),
+                                Color.Transparent,
+                            ),
+                            center = c3,
+                            radius = w * 0.86f,
+                        ),
+                        radius = w * 0.86f,
+                        center = c3,
+                        blendMode = blend,
+                    )
+                    // 流体光斑 4：右下
+                    val c4 = Offset(w * (0.76f + 0.12f * b4.value), h * (0.70f + 0.12f * b2.value))
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                p.blob[3].copy(alpha = blobColor * 0.9f),
+                                p.blob[3].copy(alpha = blobMid * 0.9f),
+                                Color.Transparent,
+                            ),
+                            center = c4,
+                            radius = w * 0.76f,
+                        ),
+                        radius = w * 0.76f,
+                        center = c4,
+                        blendMode = blend,
+                    )
+                    // 斜向流光：让整块背景有方向性的通透高光
+                    drawRect(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                p.accentGrad[1].copy(alpha = if (p.dark) 0.16f else 0.09f),
+                                Color.Transparent,
+                                p.accentGrad[2].copy(alpha = if (p.dark) 0.13f else 0.07f),
+                            ),
+                            start = Offset.Zero,
+                            end = Offset(w, h),
+                        ),
+                        blendMode = blend,
                     )
                     // 上下渐隐：顶栏 / 底部进度条区域压一点，保证文字可读
                     val edge = if (p.dark) Color(0xCC141726) else Color(0xCCF5F6FA)
@@ -2299,7 +2448,7 @@ private fun ImmersiveLyrics(
     onLyricsOptions: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        // 1+2. 背景：毛玻璃（提饱和 + 36dp 模糊）+ 更通透的渐变 + 两团漂移的主题色柔光 + 上下渐隐
+        // 1+2. 背景：毛玻璃 + 流体封面（缓慢摇摆旋转 / 呼吸缩放）+ 四团漂移主题色柔光 + 上下渐隐
         LyricsBackdrop(p = p, coverUrl = song.coverUrl, modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
@@ -2443,36 +2592,12 @@ private fun ImmersiveLyricList(
             }
         }
 
-        // 2.1.1：歌词切换的橡皮筋动画——换行时整列歌词先沿滚动方向被「拽」出一段，再被弹簧拉回，
-        // 低阻尼会让它反向过冲再回正，像橡皮筋弹回；两行快切时重新起跳，不会卡住
-        val rubber = remember { Animatable(0f) }
-        val bouncePx = with(LocalDensity.current) { 26.dp.toPx() }
-        var lastIndex by remember { mutableIntStateOf(currentIndex) }
-        var lastLines by remember { mutableStateOf(lines) }
+        // 换行滚动只负责把当前行送到阅读锚点；每行的缩放 / 模糊 / 透明度由 PlayerLyricLine 错峰动画接管
         LaunchedEffect(currentIndex, lines) {
             if (lines.isEmpty()) return@LaunchedEffect
             val target = if (currentIndex in lines.indices) currentIndex else 0
-            val sameSong = lines === lastLines
-            val prev = lastIndex
-            lastLines = lines
-            lastIndex = target
-            if (sameSong && target != prev) {
-                val dir = if (target > prev) 1f else -1f
-                // 滚动与拽出同时开始：滚动到位时橡皮筋正好弹回
-                launch { listState.animateScrollToItem(index = target, scrollOffset = 0) }
-                rubber.snapTo(dir * bouncePx)
-                rubber.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = 0.24f,
-                        stiffness = 240f,
-                        visibilityThreshold = 0.5f,
-                    ),
-                )
-            } else {
-                // contentPadding.top 已经把锚点让出来了，偏移量用 0 就能让当前行落在阅读锚点上
-                listState.animateScrollToItem(index = target, scrollOffset = 0)
-            }
+            // contentPadding.top 已经把锚点让出来了，偏移量用 0 就能让当前行落在阅读锚点上
+            listState.animateScrollToItem(index = target, scrollOffset = 0)
         }
 
         // 当前行背后的主题色柔光：播放时缓慢呼吸，暂停时安静下来
@@ -2514,8 +2639,6 @@ private fun ImmersiveLyricList(
                 .fillMaxSize()
                 .graphicsLayer {
                     compositingStrategy = CompositingStrategy.Offscreen
-                    // 橡皮筋：换行时整列先被拽出再弹回（见上面的 rubber）
-                    translationY = rubber.value
                 }
                 .drawWithContent {
                     drawContent()
@@ -2553,7 +2676,9 @@ private fun ImmersiveLyricList(
 
 /**
  * 全屏歌词单行：
- * - 当前行放大到 1.24 倍（≈22sp）并加粗，相邻行 0.62、隔一行 0.36、更远 0.20，全部平滑过渡；
+ * - 参考只音 AppLyricView 的逐行景深：按与当前行的距离计算 scale / blur / alpha，
+ *   缩放 460ms、模糊 230ms、透明度 520ms，统一 [LyricMotionEasing]，并按距离错峰 0–140ms；
+ *   当前行 1.0 倍、零模糊、完全不透明；相邻行约 0.95 倍 / 1.6dp 模糊 / 0.76 透明度，越远越小越模糊；
  * - 当前行下方有一条主题色渐变短指示条；KRC 逐字行用主题色渐变从左到右扫色（未唱部分淡墨色）；
  * - 点按任意一行可直接跳转到该行时间。
  */
@@ -2574,23 +2699,30 @@ private fun PlayerLyricLine(
         textAlign = TextAlign.Center,
         letterSpacing = 0.6.sp,
     )
-    // 2.1.1：放大改用低阻尼弹簧（0.8 → 0.42，刚度 260 → 320），换行时当前行会明显冲过头再落回
-    val activeK by animateFloatAsState(
-        targetValue = if (active) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.42f, stiffness = 320f),
-        label = "lyric-active",
+    // 只音式逐行景深：距离越远，缩放越小、模糊越强（高斯衰减 exp(-d²/9.68)）
+    val depth = lyricDepthWeight(distance)
+    val stagger = lyricStaggerMs(distance)
+    val scale by animateFloatAsState(
+        targetValue = if (active) 1f else 0.86f + 0.10f * depth,
+        animationSpec = tween(LYRIC_SCALE_MS, delayMillis = stagger, easing = LyricMotionEasing),
+        label = "lyric-scale",
+    )
+    // 模糊在原实现里只跑一半时长（460 / 2 = 230ms），先于缩放收干净，换行更利落
+    val blurDp by animateFloatAsState(
+        targetValue = if (active) 0f else (1f - depth) * 12f + 0.4f,
+        animationSpec = tween(LYRIC_SCALE_MS / 2, delayMillis = stagger, easing = LyricMotionEasing),
+        label = "lyric-blur",
     )
     val alpha by animateFloatAsState(
-        targetValue = when {
-            active -> 1f
-            distance == 1 -> 0.62f
-            distance == 2 -> 0.36f
-            else -> 0.20f
-        },
-        animationSpec = tween(320),
+        targetValue = if (active) 1f else 0.76f,
+        animationSpec = tween(LYRIC_ALPHA_MS, easing = LyricMotionEasing),
         label = "lyric-alpha",
     )
-    val scale = 1f + 0.24f * activeK
+    val activePresence by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = tween(LYRIC_SCALE_MS, easing = LyricMotionEasing),
+        label = "lyric-active-presence",
+    )
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
@@ -2608,6 +2740,13 @@ private fun PlayerLyricLine(
             scaleY = scale
             this.alpha = alpha
             transformOrigin = TransformOrigin(0.5f, 0.5f)
+            // Android 12 起用 BlurEffect 做真实高斯模糊；半径量化到 0.25dp，减少无意义的图层重建
+            renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurDp > 0.08f) {
+                val radius = ((blurDp * 4f).roundToInt() / 4f).dp.toPx()
+                BlurEffect(radius, radius, TileMode.Decal)
+            } else {
+                null
+            }
         }
         if (active && line.isWordByWord) {
             val progress = KrcParser.lineProgress(line, positionMs)
@@ -2643,21 +2782,19 @@ private fun PlayerLyricLine(
                     .then(layer),
             )
         }
-        // 当前行下方的主题色渐变短指示条（从中心轻微展开）
-        if (active) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 2.dp)
-                    .width(22.dp)
-                    .height(3.dp)
-                    .graphicsLayer {
-                        this.alpha = activeK
-                        scaleX = 0.6f + 0.4f * activeK
-                    }
-                    .background(Brush.horizontalGradient(p.accentGrad), RoundedCornerShape(50)),
-            )
-        }
+        // 当前行下方的主题色渐变短指示条（从中心轻微展开；失活时淡出而不突然消失）
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 2.dp)
+                .width(22.dp)
+                .height(3.dp)
+                .graphicsLayer {
+                    this.alpha = activePresence
+                    scaleX = 0.6f + 0.4f * activePresence
+                }
+                .background(Brush.horizontalGradient(p.accentGrad), RoundedCornerShape(50)),
+        )
     }
 }
 

@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -94,6 +95,8 @@ fun PlaylistScreen(
     val songSort by Session.plSongSortFlow.collectAsStateWithLifecycle()
     val songDesc by Session.plSongDescFlow.collectAsStateWithLifecycle()
     var showSongSort by remember { mutableStateOf(false) }
+    // 排序胶囊在主窗口根坐标里的位置：弹出菜单从这里形变展开
+    var sortAnchor by remember { mutableStateOf<Rect?>(null) }
     val shown = remember(songs, songSort, songDesc) { applyPlaylistSongs(songs, songSort, songDesc) }
 
     val scope = rememberCoroutineScope()
@@ -238,6 +241,7 @@ fun PlaylistScreen(
                                         label = songSort.label,
                                         descending = songDesc,
                                         onClick = { showSongSort = true },
+                                        onBounds = { sortAnchor = it },
                                     )
                                 }
                             }
@@ -298,17 +302,17 @@ fun PlaylistScreen(
             }
     }
 
-    if (showSongSort) {
-        SortDialog(
-            options = PlaylistSongSort.entries.map { SortOption(it.label, it.desc) },
-            selected = songSort.ordinal,
-            descending = songDesc,
-            onSelect = { Session.plSongSort = PlaylistSongSort.entries[it] },
-            onDescendingChange = { Session.plSongDesc = it },
-            descendingHint = "在所选排序方式上反向排列（空歌手 / 空专辑仍排最后）",
-            onDismiss = { showSongSort = false },
-        )
-    }
+    SortDialog(
+        options = PlaylistSongSort.entries.map { SortOption(it.label, it.desc) },
+        selected = songSort.ordinal,
+        descending = songDesc,
+        onSelect = { Session.plSongSort = PlaylistSongSort.entries[it] },
+        onDescendingChange = { Session.plSongDesc = it },
+        descendingHint = "在所选排序方式上反向排列（空歌手 / 空专辑仍排最后）",
+        onDismiss = { showSongSort = false },
+        expanded = showSongSort,
+        anchor = sortAnchor,
+    )
 }
 
 @Composable
