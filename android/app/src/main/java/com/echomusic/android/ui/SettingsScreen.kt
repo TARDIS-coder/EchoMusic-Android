@@ -455,7 +455,7 @@ internal fun GroupTitle(text: String) {
 @Composable
 internal fun SettingsCard(content: @Composable () -> Unit) {
     GlassPanel(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         elevation = 8.dp,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
     ) { content() }

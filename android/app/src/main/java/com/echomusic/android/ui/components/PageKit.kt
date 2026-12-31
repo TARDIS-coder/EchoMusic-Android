@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
@@ -69,18 +70,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.echomusic.android.data.AppStyle
-import com.echomusic.android.ui.theme.EchoUltraGlass
 import com.echomusic.android.ui.theme.LocalBackdrop
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.LocalGlassStyle
 import com.echomusic.android.ui.theme.LocalLiquidGlassTheme
 import com.echomusic.android.ui.theme.LocalWinter
-import com.echomusic.android.ui.theme.applyEchoUltraGlass
-import com.echomusic.android.ui.theme.echoUltraGlassSpec
 import com.echomusic.android.ui.theme.glassBackground
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
@@ -97,9 +94,8 @@ import kotlinx.coroutines.launch
 val PAGE_MAX_WIDTH: Dp = 640.dp
 
 /**
- * 统一页面顶栏：56dp 高 + 返回按钮（带遥控器焦点环）+ 标题 + 可选副标题 / 右侧操作。
- * 收敛了此前 About / Album / Artist / Cloud / Comments / Fm / Import / Settings / SongDetail / Playlist / RankList
- * 十一个页面里各自复制的 `Row { IconButton(ArrowBack) + Text(title) }`。
+ * 统一页面顶栏（2.2.0 液态玻璃版）：一条 54dp 高的悬浮玻璃胶囊，内含圆形返回按钮、
+ * 标题 / 可选副标题与右侧操作。所有二级页面共用它，让页面节奏与悬浮底栏保持一致。
  */
 @Composable
 fun PageTopBar(
@@ -114,14 +110,18 @@ fun PageTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 4.dp, vertical = 6.dp)
+            .height(54.dp)
+            .glassBackground(RoundedCornerShape(27.dp), elevation = 10.dp)
+            .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.focusRing(CircleShape, 1.5.dp),
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .liquidClickable(shape = CircleShape, haptic = true, onClick = onBack),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = backIcon,
@@ -130,8 +130,9 @@ fun PageTopBar(
                 )
             }
         } else {
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(12.dp))
         }
+        Spacer(Modifier.width(6.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 冬日主题：标题前加一枚雪花标
@@ -204,9 +205,9 @@ fun GlassPage(
 /**
  * 液态玻璃分段切换条（收藏页的「我的收藏 / 我的歌单」、设置页顶栏的分类、搜索类型、歌手页 tab 共用）。
  *
- * 2.0.2 起从「选中项直接换底色」升级为液态玻璃滑动指示器（对齐底部导航 [LiquidNavBar] 的手感）：
- * - 选中项是一枚玻璃胶囊：液态玻璃模式下用 backdrop 实时折射背景（含按压才出现的镜片 / 高光 / 内阴影），
- *   磨砂模式下是实心 surface 胶囊；文字与图标随选中项淡入主题色；
+ * 2.2.0 起与底部导航 [LiquidNavBar] 共用 CurrentMusicX 的薄玻璃配方：
+ * - 选中项是一枚玻璃胶囊：提饱和 → 4dp 模糊 → 镜片折射、40% 表面着色、0.75 亮边高光，
+ *   按压时再叠内阴影；磨砂模式下是实心 surface 胶囊；文字与图标随选中项淡入主题色；
  * - 点按任意分段 → 胶囊用 spring(1f, 1000f) 临界阻尼滑过去（不过冲，落点正好盖住该分段）；
  * - 按住选中胶囊左右拖动：位置 `value` 用 spring 跟手（目标值累加），速度经 spring(0.5f, 300f) 平滑 →
  *   胶囊按速度做液体拉伸 / 压扁（横向最多 ±20%，纵向反向 ±20%），按压时略微鼓起；
@@ -226,6 +227,11 @@ fun GlassSegmentedTabs(
     val dark = g.ink.luminance() > 0.5f
     val accent = MaterialTheme.colorScheme.primary
     val liquidTheme = LocalLiquidGlassTheme.current
+    val surfaceTint = if (dark) {
+        lerp(Color(0xFF252528), liquidTheme.tint, 0.22f)
+    } else {
+        lerp(Color.White, liquidTheme.tint, 0.18f)
+    }
     val backdrop = LocalBackdrop.current
     val liquidBackdrop = backdrop?.takeIf {
         LocalGlassStyle.current == AppStyle.LIQUID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -242,9 +248,6 @@ fun GlassSegmentedTabs(
     val segWidthPx = ((barWidthPx - padPx * 2f) / count).coerceAtLeast(1f)
     val segWidthDp = with(density) { segWidthPx.toDp() }
     val swipeThresholdPx = with(density) { 24.dp.toPx() }
-    val ultra = EchoUltraGlass.isAvailable()
-    val liquidSpec = echoUltraGlassSpec(strong = false, light = true, dark = dark, theme = liquidTheme)
-
     val drag = remember {
         SegDragState(
             scope = scope,
@@ -292,61 +295,35 @@ fun GlassSegmentedTabs(
                                 backdrop = liquidBackdrop,
                                 shape = { shape },
                                 effects = {
-                                    if (ultra) {
-                                        padding = maxOf(padding, liquidSpec.frostSigmaDp.dp.toPx() * 2f)
-                                        colorControls(saturation = liquidSpec.saturation)
-                                        blur(radius = liquidSpec.frostSigmaDp.dp.toPx())
-                                        try {
-                                            applyEchoUltraGlass(shape, liquidSpec)
-                                        } catch (t: Throwable) {
-                                            lens(refractionHeight = 10.dp.toPx(), refractionAmount = 14.dp.toPx(), depthEffect = true)
-                                        }
-                                    } else {
-                                        vibrancy()
-                                        blur(radius = 4.dp.toPx())
-                                        val p = drag.press.value
-                                        if (p > 0.01f) {
-                                            lens(
-                                                refractionHeight = 8.dp.toPx() * p,
-                                                refractionAmount = 12.dp.toPx() * p,
-                                                depthEffect = true,
-                                                chromaticAberration = true,
-                                            )
-                                        }
-                                    }
+                                    // 与液态底栏同源：提饱和 → 4dp 模糊 → 镜片折射
+                                    vibrancy()
+                                    blur(radius = 4.dp.toPx())
+                                    lens(
+                                        refractionHeight = 18.dp.toPx(),
+                                        refractionAmount = 24.dp.toPx(),
+                                        depthEffect = true,
+                                    )
                                 },
-                                highlight = if (ultra) {
-                                    null
-                                } else {
-                                    { Highlight(alpha = drag.press.value * (if (dark) 0.5f else 0.85f)) }
-                                },
+                                highlight = { Highlight(alpha = 0.75f) },
                                 shadow = null,
-                                innerShadow = if (ultra) {
-                                    null
-                                } else {
-                                    {
-                                        val p = drag.press.value
-                                        InnerShadow(
-                                            radius = 8.dp * p,
-                                            color = Color.Black.copy(alpha = 0.15f),
-                                            alpha = p,
-                                        )
-                                    }
+                                innerShadow = {
+                                    val p = drag.press.value
+                                    InnerShadow(
+                                        radius = 8.dp * p,
+                                        color = Color.Black.copy(alpha = 0.15f),
+                                        alpha = p * 0.75f,
+                                    )
                                 },
-                                onDrawSurface = if (ultra) {
-                                    null
-                                } else {
-                                    {
-                                        val p = drag.press.value
-                                        val surfaceTint = lerp(liquidTheme.tint, Color.White, if (dark) 0.75f else 0.20f)
-                                        drawRect(surfaceTint.copy(alpha = if (dark) 0.16f else 0.46f))
-                                        drawRect(liquidTheme.glow.copy(alpha = 0.14f + 0.08f * p))
-                                        drawRect(
-                                            color = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f),
-                                            alpha = 1f - p,
-                                        )
-                                        drawRect(Color.Black.copy(alpha = 0.03f * p))
-                                    }
+                                onDrawSurface = {
+                                    val p = drag.press.value
+                                    drawRect(surfaceTint.copy(alpha = 0.40f))
+                                    drawRect(liquidTheme.glow.copy(alpha = 0.08f + 0.08f * p))
+                                    drawRect(
+                                        Brush.verticalGradient(
+                                            0f to liquidTheme.highlight.copy(alpha = 0.14f + 0.06f * p),
+                                            0.55f to Color.Transparent,
+                                        ),
+                                    )
                                 },
                             )
                         } else {
@@ -559,7 +536,7 @@ private class SegDragState(
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape = RoundedCornerShape(22.dp),
     strong: Boolean = false,
     light: Boolean = false,
     elevation: Dp = 8.dp,

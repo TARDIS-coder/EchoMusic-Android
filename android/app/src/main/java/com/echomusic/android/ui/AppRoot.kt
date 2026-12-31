@@ -354,7 +354,8 @@ private fun MainScaffold(
                             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
+                        // 液态底栏 / 迷你播放器共用一块更紧凑的悬浮底座，大屏上不横跨过宽
+                        Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
                             if (state.current != null) {
                                 MiniPlayer(playback = playback, onOpen = onOpenPlayer)
                                 Spacer(Modifier.height(8.dp))

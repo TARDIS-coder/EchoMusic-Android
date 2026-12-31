@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,7 +55,8 @@ fun MiniPlayer(playback: PlaybackController, onOpen: () -> Unit, modifier: Modif
     val pos by playback.positionMs.collectAsStateWithLifecycle()
     val song = state.current ?: return
     val g = LocalGlassColors.current
-    val shape = RoundedCornerShape(16.dp)
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(24.dp)
     val duration = state.durationMs
     val progress = if (duration > 0) (pos.toFloat() / duration).coerceIn(0f, 1f) else 0f
     // 拖动进度时用本地值覆盖显示位置，松手才真正 seek
@@ -64,7 +66,7 @@ fun MiniPlayer(playback: PlaybackController, onOpen: () -> Unit, modifier: Modif
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .glass(shape = shape, strong = true, elevation = 14.dp)
+            .glass(shape = shape, strong = true, elevation = 10.dp)
             .clip(shape)
             .liquidClickable(shape = shape, onClick = onOpen)
             .padding(start = 13.dp, end = 13.dp, top = 9.dp, bottom = 11.dp),
@@ -112,7 +114,7 @@ fun MiniPlayer(playback: PlaybackController, onOpen: () -> Unit, modifier: Modif
                         .fillMaxWidth(shown)
                         .height(trackHeight)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(g.ink),
+                        .background(accent),
                 )
             }
             Box(
@@ -121,7 +123,7 @@ fun MiniPlayer(playback: PlaybackController, onOpen: () -> Unit, modifier: Modif
                     .offset(x = (maxWidth - 10.dp) * shown)
                     .size(if (dragFraction != null) 14.dp else 10.dp)
                     .clip(CircleShape)
-                    .background(g.ink),
+                    .background(accent),
             )
         }
         Spacer(Modifier.height(6.dp))

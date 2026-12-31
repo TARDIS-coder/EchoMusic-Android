@@ -175,8 +175,9 @@ private fun MineTopBar(onSettings: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
-            .glassBackground(RoundedCornerShape(16.dp), light = true, elevation = 6.dp)
+            .padding(horizontal = 4.dp, vertical = 6.dp)
+            .height(54.dp)
+            .glassBackground(RoundedCornerShape(27.dp), elevation = 10.dp)
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -187,7 +188,7 @@ private fun MineTopBar(onSettings: () -> Unit) {
         )
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(40.dp)
                 .clip(CircleShape)
                 .focusRing(CircleShape)
                 .clickable(onClick = onSettings),

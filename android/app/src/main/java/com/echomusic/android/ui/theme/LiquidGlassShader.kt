@@ -289,22 +289,21 @@ data class UltraGlassSpec(
 )
 
 // 三档强度：0 = 小胶囊 / 小 chip（light），1 = 普通卡片，2 = 强卡片（strong）。
-// 2.0.3：整套参数向液态玻璃底栏（LiquidNavBar 的选中胶囊 / 玻璃条）靠拢 —— 更通透（tint 更低）、
-// 折射更明显（refraction / bevel 更高）、三档都带边角色散、霜化更薄（frostSigma 更低）、
-// 轮廓高光更亮更宽，整体呈现「清透 + 镜片折射」的底栏同款观感。只改数，不动着色器。
-private val SaturationLight = floatArrayOf(1.45f, 1.75f, 2.00f)
-private val SaturationDark = floatArrayOf(1.90f, 2.25f, 2.50f)
-private val TintAlphaLight = floatArrayOf(0.06f, 0.11f, 0.18f)
-private val TintAlphaDark = floatArrayOf(0.03f, 0.05f, 0.08f)
-private val RimLight = floatArrayOf(0.46f, 0.42f, 0.40f)
-private val RimDark = floatArrayOf(0.30f, 0.28f, 0.26f)
-private val RefractionDp = floatArrayOf(30f, 52f, 64f)
-private val BevelDp = floatArrayOf(13f, 19f, 22f)
-private val Dispersion = floatArrayOf(1.0f, 3.0f, 5.0f)
+// 2.2.0：向 CurrentMusicX 液态底栏的「清透薄玻璃」配方靠拢 —— 约 2.4–4dp 霜化、24–44dp 镜片折射、
+// 40% 左右的表面着色、0.56–0.60 的高亮轮廓；比旧版更通透、亮边更清晰，同时保留主题色自适应。
+private val SaturationLight = floatArrayOf(1.70f, 1.95f, 2.15f)
+private val SaturationDark = floatArrayOf(2.10f, 2.40f, 2.60f)
+private val TintAlphaLight = floatArrayOf(0.16f, 0.26f, 0.34f)
+private val TintAlphaDark = floatArrayOf(0.10f, 0.16f, 0.22f)
+private val RimLight = floatArrayOf(0.60f, 0.58f, 0.56f)
+private val RimDark = floatArrayOf(0.44f, 0.42f, 0.40f)
+private val RefractionDp = floatArrayOf(24f, 34f, 44f)
+private val BevelDp = floatArrayOf(16f, 20f, 24f)
+private val Dispersion = floatArrayOf(1.4f, 3.2f, 5.0f)
 private val RimFrost = floatArrayOf(0.5f, 0.9f, 1.0f)
 private val RimWidthDp = floatArrayOf(1.2f, 1.3f, 1.3f)
-private val FrostSigmaDp = floatArrayOf(1.0f, 1.9f, 2.8f)
-private val FallbackRefractionAmountDp = floatArrayOf(26f, 26f, 32f)
+private val FrostSigmaDp = floatArrayOf(2.4f, 3.2f, 4.0f)
+private val FallbackRefractionAmountDp = floatArrayOf(24f, 26f, 30f)
 // 玻璃整体略提亮（与底栏胶囊白色底层的提亮感一致）
 private const val GlassBrightness = 1.03f
 

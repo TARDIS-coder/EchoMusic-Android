@@ -61,15 +61,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.echomusic.android.ui.Tab
-import com.echomusic.android.ui.theme.EchoUltraGlass
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.LocalLiquidGlassTheme
-import com.echomusic.android.ui.theme.applyEchoUltraGlass
-import com.echomusic.android.ui.theme.echoUltraGlassSpec
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
@@ -88,10 +84,11 @@ import kotlinx.coroutines.launch
  * 液态玻璃底部导航（1.21.0 按 CurrentMusicX 的 iOS 液态玻璃底栏重制；2.0.1 按它的
  * `DampedDragAnimation` / `FloatingBottomBar` 逐项修好拖拽形变与松手定位）。
  *
- * 外观：
- * - 64dp 圆形玻璃条（4dp 内边距）；未选中项只有图标 + 文字（墨色），选中项图标与文字用主题色；
- * - 选中项是一枚 56dp 高的玻璃胶囊（4dp 横向内缩）：玻璃底 + 主题色薄 tint + 按压时才出现的镜片折射 /
- *   内阴影 / 高光，画在图标下层；整条玻璃与胶囊共用 AppRoot 的 backdrop（与其它页面玻璃卡片同源）。
+ * 外观（2.2.0 按 CurrentMusicX 的 `musicGlassMaterial` 重做）：
+ * - 64dp 圆形玻璃条（4dp 内边距）；底层与选中胶囊共用同一套「提饱和 → 4dp 模糊 → 24dp 镜片折射」配方，
+ *   表面 40% 着色（浅色白 / 深色 #252528，轻混主题色）、0.75 亮边高光、10dp 轻投影；
+ * - 未选中项只有图标 + 文字（墨色），选中项图标与文字用主题色；选中项是一枚 56dp 高的胶囊（4dp 横向内缩），
+ *   叠主题色薄层与顶部反光，按压时再叠内阴影与 Plus 柔光。
  *
  * 交互（对齐 CurrentMusicX）：
  * - 点按任意 tab 选中，胶囊用 spring(1f, 1000f) 临界阻尼滑过去（不过冲，落点精确对齐图标）；
@@ -161,15 +158,13 @@ fun LiquidNavBar(
         return rubberBandPx * sign(fraction) * EaseOut.transform(abs(fraction))
     }
 
-    val ultra = EchoUltraGlass.isAvailable()
-    val barSpec = echoUltraGlassSpec(strong = false, light = false, dark = dark, theme = liquidTheme)
-    val capsuleSpec = echoUltraGlassSpec(strong = true, light = false, dark = dark, theme = liquidTheme)
-    val barTint = if (dark) {
-        lerp(liquidTheme.tint, Color.White, 0.55f).copy(alpha = 0.12f)
+    // CurrentMusicX 底栏同源配方：浅色白 / 深色 #252528 作为表面色，混入少量主题色；40% 表面着色。
+    val surfaceTint = if (dark) {
+        lerp(Color(0xFF252528), liquidTheme.tint, 0.22f)
     } else {
-        lerp(liquidTheme.tint, Color.White, 0.25f).copy(alpha = 0.22f)
+        lerp(Color.White, liquidTheme.tint, 0.18f)
     }
-    val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
+    val shadowColor = Color.Black.copy(alpha = if (dark) 0.20f else 0.10f)
     val tabWidthDp = with(density) { tabWidthPx.toDp() }
 
     Box(
@@ -202,24 +197,18 @@ fun LiquidNavBar(
                     backdrop = backdrop,
                     shape = { barShape },
                     effects = {
-                        if (ultra) {
-                            padding = maxOf(padding, barSpec.frostSigmaDp.dp.toPx() * 2f)
-                            colorControls(saturation = barSpec.saturation)
-                            blur(radius = barSpec.frostSigmaDp.dp.toPx())
-                            try {
-                                applyEchoUltraGlass(barShape, barSpec)
-                            } catch (t: Throwable) {
-                                lens(refractionHeight = 14.dp.toPx(), refractionAmount = 24.dp.toPx(), depthEffect = true)
-                            }
-                        } else {
-                            vibrancy()
-                            blur(radius = 10.dp.toPx())
-                            lens(refractionHeight = 18.dp.toPx(), refractionAmount = 22.dp.toPx())
-                        }
+                        // 与 CurrentMusicX 的 musicGlassMaterial 一致：提饱和 → 4dp 模糊 → 24dp 镜片折射
+                        vibrancy()
+                        blur(radius = 4.dp.toPx())
+                        lens(
+                            refractionHeight = 24.dp.toPx(),
+                            refractionAmount = 24.dp.toPx(),
+                            depthEffect = true,
+                        )
                     },
-                    highlight = if (ultra) null else ({ Highlight(alpha = if (dark) 0.45f else 0.85f) }),
+                    highlight = { Highlight(alpha = 0.75f) },
                     shadow = null,
-                    onDrawSurface = if (ultra) null else ({ drawRect(barTint) }),
+                    onDrawSurface = { drawRect(surfaceTint.copy(alpha = 0.40f)) },
                 )
                 .snowCap(barShape, seed = 11, intensity = 0.95f),
         )
@@ -266,58 +255,44 @@ fun LiquidNavBar(
                     scaleY = drag.scaleY.value * (1f - (v * 0.25f).coerceIn(-0.2f, 0.2f))
                     transformOrigin = TransformOrigin(0.5f, 0.5f)
                 }
+                .shadow(
+                    elevation = 8.dp,
+                    shape = barShape,
+                    clip = false,
+                    ambientColor = shadowColor,
+                    spotColor = shadowColor,
+                )
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { barShape },
                     effects = {
-                        if (ultra) {
-                            padding = maxOf(padding, capsuleSpec.frostSigmaDp.dp.toPx() * 2f)
-                            colorControls(saturation = capsuleSpec.saturation)
-                            blur(radius = capsuleSpec.frostSigmaDp.dp.toPx())
-                            try {
-                                applyEchoUltraGlass(barShape, capsuleSpec)
-                            } catch (t: Throwable) {
-                                lens(refractionHeight = 14.dp.toPx(), refractionAmount = 26.dp.toPx(), depthEffect = true)
-                            }
-                        } else {
-                            vibrancy()
-                            blur(radius = 4.dp.toPx())
-                            val p = drag.press.value
-                            if (p > 0.01f) {
-                                lens(
-                                    refractionHeight = 10.dp.toPx() * p,
-                                    refractionAmount = 14.dp.toPx() * p,
-                                    depthEffect = true,
-                                    chromaticAberration = true,
-                                )
-                            }
-                        }
+                        // 选中胶囊与整条底栏共用同一套薄玻璃配方；拖动时仍由 graphicsLayer 做液体拉伸
+                        vibrancy()
+                        blur(radius = 4.dp.toPx())
+                        lens(
+                            refractionHeight = 24.dp.toPx(),
+                            refractionAmount = 24.dp.toPx(),
+                            depthEffect = true,
+                        )
                     },
-                    highlight = if (ultra) {
-                        null
-                    } else {
-                        { Highlight(alpha = drag.press.value * (if (dark) 0.5f else 0.85f)) }
-                    },
+                    highlight = { Highlight(alpha = 0.75f) },
                     shadow = null,
-                    innerShadow = if (ultra) {
-                        null
-                    } else {
-                        {
-                            val p = drag.press.value
-                            InnerShadow(
-                                radius = 8.dp * p,
-                                color = Color.Black.copy(alpha = 0.15f),
-                                alpha = p,
-                            )
-                        }
+                    innerShadow = {
+                        val p = drag.press.value
+                        InnerShadow(
+                            radius = 8.dp * p,
+                            color = Color.Black.copy(alpha = 0.15f),
+                            alpha = p * 0.75f,
+                        )
                     },
                     onDrawSurface = {
                         val p = drag.press.value
-                        // 选中胶囊的主题色薄层：静止 10%，按压升到 17%；顶部再加一道主题色反光
-                        drawRect(liquidTheme.glow.copy(alpha = 0.10f + 0.07f * p))
+                        drawRect(surfaceTint.copy(alpha = 0.40f))
+                        // 选中项主题色薄层 + 顶部反光：静止约 8%，按压升到约 16%
+                        drawRect(liquidTheme.glow.copy(alpha = 0.08f + 0.08f * p))
                         drawRect(
                             Brush.verticalGradient(
-                                0f to liquidTheme.highlight.copy(alpha = 0.10f + 0.06f * p),
+                                0f to liquidTheme.highlight.copy(alpha = 0.16f + 0.08f * p),
                                 0.55f to Color.Transparent,
                             ),
                         )
