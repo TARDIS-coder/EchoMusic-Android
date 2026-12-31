@@ -4,6 +4,7 @@ android/.idea/
 android/build/
 android/app/build/
 android/local.properties
+android/keystore.properties
 .cowork-temp/
 .toolchain/
 ref/

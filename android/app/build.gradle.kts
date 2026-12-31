@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,6 +8,15 @@ plugins {
 
 // 测试包编号：默认 test-1，可用 -PfrostuneTestBuild=2 生成 test-2，避免与旧测试包同名同版本。
 val frostuneTestBuild: String = providers.gradleProperty("frostuneTestBuild").orElse("1").get()
+
+// release 签名配置放在不入库的 android/keystore.properties（storeFile / storePassword / keyAlias / keyPassword）。
+// 没有该文件时仍回退到 debug 签名，方便普通开发构建；正式发行前请确认 release 使用了正式 keystore。
+val releaseKeystoreFile = rootProject.file("keystore.properties")
+val releaseKeystore = Properties().apply {
+    if (releaseKeystoreFile.exists()) {
+        releaseKeystoreFile.inputStream().use { load(it) }
+    }
+}
 
 android {
     namespace = "com.echomusic.android"
@@ -18,10 +29,21 @@ android {
         applicationId = "com.frostune.android"
         minSdk = 24
         targetSdk = 35
-        // 2.2.0 为当前开发版本，尚未发布；update.json / update-next.json 仍指向当前桥接版。
+        // 2.2.0 正式版；update.json 仍停留在桥接版，update-next.json 由发版时更新。
         versionCode = 35
         versionName = "2.2.0"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        if (releaseKeystoreFile.exists()) {
+            create("release") {
+                storeFile = file(releaseKeystore.getProperty("storeFile"))
+                storePassword = releaseKeystore.getProperty("storePassword")
+                keyAlias = releaseKeystore.getProperty("keyAlias")
+                keyPassword = releaseKeystore.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -32,8 +54,11 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // 个人侧载使用：沿用 debug 签名，便于直接安装
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseKeystoreFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.sp
 import com.echomusic.android.BuildConfig
 import com.echomusic.android.core.EasterEgg
 import com.echomusic.android.core.Format
+import com.echomusic.android.core.AppTimeline
 import com.echomusic.android.core.UpdateCheckResult
 import com.echomusic.android.core.UpdateInfo
 import com.echomusic.android.core.UpdateProgress
@@ -1686,6 +1687,10 @@ private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit, onE
     var lastTapAt by remember { mutableLongStateOf(0L) }
     var spinning by remember { mutableStateOf(false) }
     val spin = remember { Animatable(0f) }
+    // 「已是最新」时也展示本版本自己的更新说明：与版本时间线的 2.2.0 条目共用同一份清单。
+    val currentRelease = remember {
+        AppTimeline.entries.firstOrNull { it.versionCode == BuildConfig.VERSION_CODE }
+    }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val cardW = minOf(304.dp, maxWidth - 48.dp)
         val cardH = cardW * 1.414f
@@ -1790,13 +1795,33 @@ private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit, onE
                 textAlign = TextAlign.Center,
                 modifier = Modifier.updateEnter(2, ready = ready),
             )
-            Spacer(Modifier.height(20.dp))
+            if (currentRelease != null && currentRelease.highlights.isNotEmpty()) {
+                Spacer(Modifier.height(18.dp))
+                NotesCard(
+                    g = g,
+                    info = UpdateInfo(
+                        versionCode = BuildConfig.VERSION_CODE,
+                        versionName = BuildConfig.VERSION_NAME,
+                        notes = currentRelease.highlights.joinToString("\n"),
+                    ),
+                    ready = ready,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .updateEnter(3, ready = ready),
+                )
+                Spacer(Modifier.height(20.dp))
+            } else {
+                Spacer(Modifier.height(20.dp))
+            }
             PillButton(
                 g = g,
                 text = "重新检查",
                 filled = true,
                 onClick = onRecheck,
-                modifier = Modifier.updateEnter(3, ready = ready),
+                modifier = Modifier.updateEnter(
+                    if (currentRelease != null && currentRelease.highlights.isNotEmpty()) 4 else 3,
+                    ready = ready,
+                ),
             )
             Spacer(Modifier.height(28.dp))
         }

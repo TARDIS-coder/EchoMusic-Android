@@ -17,16 +17,16 @@ class AppTimelineTest {
         assertEquals(codes.size, codes.toSet().size)
         val names = AppTimeline.entries.map { it.versionName }
         assertEquals(names.size, names.toSet().size)
-        assertEquals("2.1.1", AppTimeline.entries.first().versionName)
+        assertEquals("2.2.0", AppTimeline.entries.first().versionName)
         assertEquals("1.0.0", AppTimeline.entries.last().versionName)
-        assertEquals(29, AppTimeline.entries.size)
+        assertEquals(30, AppTimeline.entries.size)
     }
 
     @Test
     fun currentVersionIsOnTheTimeline() {
-        val entry = AppTimeline.byCode(33)
+        val entry = AppTimeline.byCode(35)
         assertNotNull(entry)
-        assertEquals("2.1.1", entry!!.versionName)
+        assertEquals("2.2.0", entry!!.versionName)
         assertTrue(entry.releasedOnGithub)
         assertNull(AppTimeline.byCode(999))
     }
@@ -35,7 +35,7 @@ class AppTimelineTest {
     fun githubReleasedEntriesPointToTheirOwnTagAndAsset() {
         val released = AppTimeline.entries.filter { it.releasedOnGithub }
         // 1.18.0（code 21）起在 GitHub 发过 Release
-        assertEquals(listOf(33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21), released.map { it.versionCode })
+        assertEquals(listOf(35, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21), released.map { it.versionCode })
         released.forEach { e ->
             assertEquals("v${e.versionName}", e.releaseTag)
             assertNotNull(e.date)
