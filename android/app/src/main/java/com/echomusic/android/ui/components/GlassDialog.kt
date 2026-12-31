@@ -30,9 +30,8 @@ import com.echomusic.android.ui.theme.glassBackground
 /**
  * 统一的玻璃弹窗（替代此前各自直接用的 Material3 `AlertDialog`）。
  *
- * 弹窗**不带自己的主题色表面**：窗口本体走全局玻璃材质（磨砂 / 液态随「界面质感」），
- * 磨砂下是半透明底 + 顶高光 + 渐变亮边，液态下折射的是 [GlassWindow] 提供的灰阶中性背景层，
- * 主题色的渐变与彩色柔光斑只属于主界面背景（`GlassBackdrop`）。
+ * 窗口本体走全局玻璃材质（磨砂 / 液态随「界面质感」）：磨砂下是半透明底 + 顶高光 + 渐变亮边，
+ * 液态下折射 [GlassWindow] 提供的灰阶底 + 主题色轻染柔光，tint / 亮边 / 辉光也跟随所选主题色。
  *
  * 参数与 AlertDialog 对齐（title / text / confirmButton / dismissButton），便于直接替换。
  */

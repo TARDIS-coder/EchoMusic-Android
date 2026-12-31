@@ -12,6 +12,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.echomusic.android.core.PlaybackRecovery
 import com.echomusic.android.data.Quality
 import com.echomusic.android.data.QueueState
 import com.echomusic.android.data.Session
@@ -101,6 +102,17 @@ class PlaybackController(private val app: Application) {
                     Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                 )
             ) {
+                // 从通知栏 / 锁屏 / 耳机恢复播放不会经过 togglePlayPause：
+                // 淡出暂停后 fadeFactor 仍为 0，这里把音量淡入回来，避免“显示在播放但没有声音”。
+                if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) &&
+                    PlaybackRecovery.shouldFadeInOnPlayEvent(
+                        isPlaying = player.isPlaying,
+                        fadeFactor = fadeFactor,
+                        fadeInActive = fadeJob?.isActive == true,
+                    )
+                ) {
+                    fadeFrom0ToFull()
+                }
                 saveQueueState(force = true)
             }
         }
@@ -348,6 +360,7 @@ class PlaybackController(private val app: Application) {
         val c = controller ?: return
         if (c.playbackState == Player.STATE_IDLE) {
             if (c.mediaItemCount == 0) return
+            _state.value = _state.value.copy(error = null)
             c.prepare()
         }
         if (c.isPlaying) {
@@ -376,13 +389,19 @@ class PlaybackController(private val app: Application) {
     fun next() {
         val c = controller ?: return
         if (c.hasNextMediaItem()) {
+            val recovering = PlaybackRecovery.shouldRecoverOnCommand(c.playbackState, c.mediaItemCount)
             c.seekToNextMediaItem()
-            if (c.isPlaying) fadeFrom0ToFull()
+            if (recovering) {
+                recoverFromError(c)
+            } else if (c.isPlaying) {
+                fadeFrom0ToFull()
+            }
         }
     }
 
     fun previous() {
         val c = controller ?: return
+        val recovering = PlaybackRecovery.shouldRecoverOnCommand(c.playbackState, c.mediaItemCount)
         if (c.currentPosition > 3000L) {
             c.seekTo(0L)
         } else if (c.hasPreviousMediaItem()) {
@@ -392,18 +411,22 @@ class PlaybackController(private val app: Application) {
             c.seekTo(0L)
         }
         _positionMs.value = 0L
+        if (recovering) recoverFromError(c)
     }
 
     fun seekTo(ms: Long) {
         val c = controller ?: return
+        val recovering = PlaybackRecovery.shouldRecoverOnCommand(c.playbackState, c.mediaItemCount)
         val target = ms.coerceAtLeast(0L)
         c.seekTo(target)
         _positionMs.value = target
+        if (recovering) recoverFromError(c)
     }
 
     fun jumpTo(index: Int) {
         val c = controller ?: return
         if (index !in 0 until c.mediaItemCount) return
+        _state.value = _state.value.copy(error = null)
         c.seekTo(index, 0L)
         c.prepare()
         c.play()
@@ -426,6 +449,15 @@ class PlaybackController(private val app: Application) {
         c.stop()
         Session.clearQueueState()
         syncAll()
+    }
+
+    /**
+     * 清除落盘的断点位置与队列快照，不打断正在内存中播放的队列。
+     * 之后的播放状态变化仍会按正常节流重新保存新的快照。
+     */
+    fun clearResumeRecords() {
+        Session.clearResumePositions()
+        Session.clearQueueState()
     }
 
     fun toggleRepeat() {
@@ -511,6 +543,17 @@ class PlaybackController(private val app: Application) {
         songs.getOrNull(c.currentMediaItemIndex)?.let { cur ->
             if (pos > 3000L) Session.saveResumePosition(cur.id, pos)
         }
+    }
+
+    /**
+     * 上一首 / 下一首 / 拖动进度条落在 IDLE（例如上一首播放报错）时，
+     * 先重新 prepare 再淡入并起播；正常情况下这些操作保持原有行为。
+     */
+    private fun recoverFromError(c: MediaController) {
+        _state.value = _state.value.copy(error = null)
+        c.prepare()
+        fadeFrom0ToFull()
+        c.play()
     }
 
     // ==================== 收藏 / 历史 ====================

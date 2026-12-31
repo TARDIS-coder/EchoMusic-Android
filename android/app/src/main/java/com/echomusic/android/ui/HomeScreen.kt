@@ -72,10 +72,12 @@ import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.PlayTriangle
 import com.echomusic.android.ui.components.Waveform
 import com.echomusic.android.ui.components.focusRing
+import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.components.WinterMark
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glassBackground
 import com.echomusic.android.ui.theme.LocalWinter
+import kotlinx.coroutines.CancellationException
 
 /**
  * 主界面（磨砂玻璃风格）：对应参考设计 index.html 的原生实现。
@@ -91,13 +93,21 @@ fun HomeScreen(
     onOpenFm: () -> Unit = {},
     onOpenPlayer: () -> Unit = {},
 ) {
-    var state by remember { mutableStateOf<AsyncState<MainFeed>>(AsyncState.Loading) }
+    var state by remember {
+        mutableStateOf<AsyncState<MainFeed>>(
+            repo.cachedMainFeed()?.let { AsyncState.Ready(it) } ?: AsyncState.Loading,
+        )
+    }
     var attempt by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(attempt) {
+        // 切回首页时若仍有有效缓存，直接复用内容，不闪加载、不重复请求 6 个接口。
+        if (attempt == 0 && state is AsyncState.Ready) return@LaunchedEffect
         state = AsyncState.Loading
         state = try {
-            AsyncState.Ready(repo.mainFeed())
+            AsyncState.Ready(repo.mainFeed(forceRefresh = attempt > 0))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AsyncState.Failed(Format.friendlyMessage(e))
         }
@@ -241,8 +251,7 @@ private fun BrandHeader(onOpenSearch: () -> Unit, onMic: () -> Unit) {
                 .widthIn(max = 152.dp)
                 .height(34.dp)
                 .glassBackground(RoundedCornerShape(10.dp), elevation = 8.dp)
-                .focusRing(RoundedCornerShape(10.dp))
-                .clickable(onClick = onOpenSearch)
+                .liquidClickable(RoundedCornerShape(10.dp), onClick = onOpenSearch)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -469,8 +478,7 @@ private fun DailySection(
                             modifier = Modifier
                                 .size(86.dp)
                                 .glassBackground(CircleShape, elevation = 8.dp)
-                                .focusRing(CircleShape)
-                                .clickable { onPlayAt(i) },
+                                .liquidClickable(CircleShape) { onPlayAt(i) },
                             contentAlignment = Alignment.Center,
                         ) {
                             CoverImage(
@@ -517,8 +525,7 @@ private fun DailyMainCard(
         modifier = modifier
             .size(104.dp)
             .glassBackground(RoundedCornerShape(16.dp), elevation = 12.dp)
-            .focusRing(RoundedCornerShape(16.dp))
-            .clickable(onClick = onOpen)
+            .liquidClickable(RoundedCornerShape(16.dp), onClick = onOpen)
             .padding(10.dp),
     ) {
         Column(modifier = Modifier.widthIn(max = 78.dp)) {
@@ -609,8 +616,7 @@ private fun StoryCard(song: Song, onClick: () -> Unit) {
             .width(205.dp)
             .height(196.dp)
             .glassBackground(RoundedCornerShape(14.dp), elevation = 10.dp)
-            .focusRing(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .liquidClickable(RoundedCornerShape(14.dp), onClick = onClick)
             .padding(11.dp),
     ) {
         Row(
@@ -690,8 +696,7 @@ private fun FmStoryCard(onClick: () -> Unit) {
             .width(205.dp)
             .height(196.dp)
             .glassBackground(RoundedCornerShape(14.dp), elevation = 10.dp)
-            .focusRing(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .liquidClickable(RoundedCornerShape(14.dp), onClick = onClick)
             .padding(11.dp),
     ) {
         Row(
@@ -849,8 +854,7 @@ private fun ChartRowCard(song: Song, isCurrent: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(48.dp)
             .glassBackground(RoundedCornerShape(12.dp), elevation = 6.dp)
-            .focusRing(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .liquidClickable(RoundedCornerShape(12.dp), onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -917,8 +921,7 @@ private fun PlaylistsSection(playlists: List<Playlist>, onOpen: (Playlist) -> Un
                     modifier = Modifier
                         .width(136.dp)
                         .glassBackground(RoundedCornerShape(16.dp), elevation = 6.dp)
-                        .focusRing(RoundedCornerShape(16.dp))
-                        .clickable { onOpen(p) }
+                        .liquidClickable(RoundedCornerShape(16.dp)) { onOpen(p) }
                         .padding(8.dp),
                 ) {
                     CoverImage(

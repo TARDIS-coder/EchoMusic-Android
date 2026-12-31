@@ -40,7 +40,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +119,8 @@ fun AppRoot() {
     val snackbarHostState = remember { SnackbarHostState() }
 
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    // 底部 tab 离开组合后仍保留各自的 rememberSaveable 状态（滚动位置等）
+    val tabStateHolder = rememberSaveableStateHolder()
     var route by remember { mutableStateOf<Route>(Route.Main) }
     val backStack = remember { mutableStateListOf<Route>() }
     // 页面切换动画方向：push 往后（新页从右滑入），pop 往前（反向）
@@ -183,6 +187,7 @@ fun AppRoot() {
                 Route.Main -> MainScaffold(
                     tab = tab,
                     onTab = { tab = it },
+                    tabStateHolder = tabStateHolder,
                     playback = playback,
                     onOpenPlaylist = { push(Route.Playlist(it)) },
                     onOpenPlayer = { push(Route.Player) },
@@ -312,6 +317,7 @@ fun AppRoot() {
 private fun MainScaffold(
     tab: Tab,
     onTab: (Tab) -> Unit,
+    tabStateHolder: SaveableStateHolder,
     playback: PlaybackController,
     onOpenPlaylist: (PlaylistSource) -> Unit,
     onOpenPlayer: () -> Unit,
@@ -383,45 +389,47 @@ private fun MainScaffold(
                             },
                             label = "tab",
                         ) { t ->
-                            when (t) {
-                                Tab.Home -> HomeScreen(
-                                    playback = playback,
-                                    repo = container.repo,
-                                    onOpenSearch = { onTab(Tab.Search) },
-                                    onOpenPlaylist = onOpenPlaylist,
-                                    onOpenFm = onOpenFm,
-                                    onOpenPlayer = onOpenPlayer,
-                                )
-                                Tab.Rank -> RankListScreen(
-                                    onBack = {},
-                                    onOpenRank = onOpenPlaylist,
-                                    showBack = false,
-                                )
-                                Tab.Search -> SearchScreen(
-                                    playback = playback,
-                                    repo = container.repo,
-                                    onOpenArtist = onOpenArtist,
-                                    onOpenAlbum = onOpenAlbum,
-                                    onOpenPlaylist = onOpenPlaylist,
-                                )
-                                Tab.Like -> FavoritesScreen(
-                                    playback = playback,
-                                    repo = container.repo,
-                                    onOpenPlaylist = onOpenPlaylist,
-                                    onOpenImport = onOpenImport,
-                                    onOpenPlayer = onOpenPlayer,
-                                )
-                                Tab.Mine -> MineScreen(
-                                    playback = playback,
-                                    repo = container.repo,
-                                    onOpenRecent = onOpenRecent,
-                            onOpenAccount = onOpenAccount,
-                                    onOpenSettings = onOpenSettings,
-                                    onOpenImport = onOpenImport,
-                                    onOpenLocal = onOpenLocal,
-                                    onOpenCloud = onOpenCloud,
-                                    onOpenAbout = onOpenAbout,
-                                )
+                            tabStateHolder.SaveableStateProvider(t.name) {
+                                when (t) {
+                                    Tab.Home -> HomeScreen(
+                                        playback = playback,
+                                        repo = container.repo,
+                                        onOpenSearch = { onTab(Tab.Search) },
+                                        onOpenPlaylist = onOpenPlaylist,
+                                        onOpenFm = onOpenFm,
+                                        onOpenPlayer = onOpenPlayer,
+                                    )
+                                    Tab.Rank -> RankListScreen(
+                                        onBack = {},
+                                        onOpenRank = onOpenPlaylist,
+                                        showBack = false,
+                                    )
+                                    Tab.Search -> SearchScreen(
+                                        playback = playback,
+                                        repo = container.repo,
+                                        onOpenArtist = onOpenArtist,
+                                        onOpenAlbum = onOpenAlbum,
+                                        onOpenPlaylist = onOpenPlaylist,
+                                    )
+                                    Tab.Like -> FavoritesScreen(
+                                        playback = playback,
+                                        repo = container.repo,
+                                        onOpenPlaylist = onOpenPlaylist,
+                                        onOpenImport = onOpenImport,
+                                        onOpenPlayer = onOpenPlayer,
+                                    )
+                                    Tab.Mine -> MineScreen(
+                                        playback = playback,
+                                        repo = container.repo,
+                                        onOpenRecent = onOpenRecent,
+                                        onOpenAccount = onOpenAccount,
+                                        onOpenSettings = onOpenSettings,
+                                        onOpenImport = onOpenImport,
+                                        onOpenLocal = onOpenLocal,
+                                        onOpenCloud = onOpenCloud,
+                                        onOpenAbout = onOpenAbout,
+                                    )
+                                }
                             }
                         }
                     }

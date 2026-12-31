@@ -53,6 +53,8 @@ uniform float4 uTint;
 uniform float4 uLight; // rim, width, tail, added
 uniform float4 uEdge; // hairline, side hairline, menu shine, adaptive tint
 uniform float4 uGlow;
+uniform float3 uRimColor; // EchoMusic: 主题化轮廓高光颜色
+uniform float3 uGlowColor; // EchoMusic: 主题化内发光颜色
 uniform float3 uLens; // ultra dispersion, rim frost, rounded-end shade
 uniform float2 uBounds;
 uniform float4 uShineTurns0;
@@ -204,7 +206,7 @@ half4 main(float2 fragCoord) {
     float band=clamp(1.0-within/max(uLight.y,1e-3),0.0,1.0);
     float tail=clamp(1.0-max(inset-kLine,0.0)/kRimTail,0.0,1.0);
     float shine=min(uLight.x*facing*mix(band,tail,uLight.z),1.0);
-    glass+=(float3(coverage)-(1.0-uLight.w)*glass)*shine;
+    glass+=(uRimColor*coverage-(1.0-uLight.w)*glass)*shine;
     float line=clamp((kLine-edge)/uGeometry.w+.5,0.0,1.0);
     float across=abs(normal.x);
     float darken=mix(uEdge.x,uEdge.y,across*across*across);
@@ -217,7 +219,7 @@ half4 main(float2 fragCoord) {
         coverage=mix(coverage,under.a,line);
     }
     float2 toGlow=point-uGlow.xy;
-    glass+=uGlow.z*coverage*mix(exp(-dot(toGlow,toGlow)/max(uGlow.w*uGlow.w,1.0)),1.0,1.0/3.0);
+    glass+=uGlowColor*uGlow.z*coverage*mix(exp(-dot(toGlow,toGlow)/max(uGlow.w*uGlow.w,1.0)),1.0,1.0/3.0);
     if(uEdge.z>0.0&&edge<5.0+uGeometry.w) {
         float2 centered=point-uPane.xy;
         float turn=atan(abs(centered.x),abs(centered.y));
@@ -278,6 +280,12 @@ data class UltraGlassSpec(
     val frostSigmaDp: Float,
     val fallbackRefractionHeightDp: Float = 14f,
     val fallbackRefractionAmountDp: Float = 24f,
+    /** 主题化轮廓高光（uRimColor）；默认白色保持旧配方兼容。 */
+    val rimColor: Color = Color.White,
+    /** 主题化内发光颜色（uGlowColor）。 */
+    val glowColor: Color = Color.White,
+    /** 按压 / 悬停时叠加的主题色高光，供交互层使用。 */
+    val highlightColor: Color = Color.White,
 )
 
 // 三档强度：0 = 小胶囊 / 小 chip（light），1 = 普通卡片，2 = 强卡片（strong）。
@@ -307,7 +315,12 @@ private const val GlassBrightness = 1.03f
  * 与深色背景微调：浅色更透（tintAlpha 低、rim 略高），深色更薄（tintAlpha 0.07–0.17、hairline 更轻）。
  * 提亮/压暗只在这套参数上动，不改着色器。
  */
-fun echoUltraGlassSpec(strong: Boolean, light: Boolean, dark: Boolean): UltraGlassSpec {
+fun echoUltraGlassSpec(
+    strong: Boolean,
+    light: Boolean,
+    dark: Boolean,
+    theme: LiquidGlassTheme? = null,
+): UltraGlassSpec {
     val tier = when {
         strong -> 2
         light -> 0
@@ -333,7 +346,18 @@ fun echoUltraGlassSpec(strong: Boolean, light: Boolean, dark: Boolean): UltraGla
         fallbackRefractionHeightDp = 14f,
         fallbackRefractionAmountDp = FallbackRefractionAmountDp[tier],
     )
-    return spec.sanitized()
+    if (theme == null) return spec.sanitized()
+    // 主题色不只换背景：玻璃 tint、亮边 / 辉光的色相、饱和度、折射与色散一起自适应。
+    return spec.copy(
+        tint = theme.tint,
+        saturation = spec.saturation + theme.saturationBoost,
+        refractionDp = spec.refractionDp * theme.refractionScale,
+        dispersion = spec.dispersion + theme.dispersionBoost,
+        rim = spec.rim * theme.rimStrength,
+        rimColor = theme.rim,
+        glowColor = theme.glow,
+        highlightColor = theme.highlight,
+    ).sanitized()
 }
 
 /** 把所有会写进 uniform 的数值夹到着色器能接受的区间。 */
@@ -355,6 +379,10 @@ private fun UltraGlassSpec.sanitized(): UltraGlassSpec = copy(
     frostSigmaDp = frostSigmaDp.coerceAtLeast(0f),
     fallbackRefractionHeightDp = fallbackRefractionHeightDp.coerceAtLeast(0f),
     fallbackRefractionAmountDp = fallbackRefractionAmountDp.coerceAtLeast(0f),
+    tint = tint.copy(alpha = 1f),
+    rimColor = rimColor.copy(alpha = 1f),
+    glowColor = glowColor.copy(alpha = 1f),
+    highlightColor = highlightColor.copy(alpha = 1f),
 )
 
 /**
@@ -397,6 +425,8 @@ fun BackdropEffectScope.applyEchoUltraGlass(shape: Shape, spec: UltraGlassSpec) 
     shader.setFloatUniform("uEdge", s.hairline, s.sideHairline, 0f, s.adaptiveTint)
     shader.setFloatUniform("uLens", s.dispersion, s.rimFrost, 0f)
     shader.setFloatUniform("uGlow", w / 2f / d, h / 2f / d, 0f, hypot(w, h) / 2f / d)
+    shader.setFloatUniform("uRimColor", s.rimColor.red, s.rimColor.green, s.rimColor.blue)
+    shader.setFloatUniform("uGlowColor", s.glowColor.red, s.glowColor.green, s.glowColor.blue)
     shader.setFloatUniform("uBounds", w + 2f * p, h + 2f * p)
     shader.setFloatUniform("uShineTurns0", 0f, 0.5f, 1f, 1.5f)
     shader.setFloatUniform("uShineTurns1", 2f, 2.5f, 3f, 1.5708f)

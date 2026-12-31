@@ -5,6 +5,7 @@ android/build/
 android/app/build/
 android/local.properties
 .cowork-temp/
+.toolchain/
 ref/
 dist/
 *.iml

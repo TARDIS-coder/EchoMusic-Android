@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// 测试包编号：默认 test-1，可用 -PfrostuneTestBuild=2 生成 test-2，避免与旧测试包同名同版本。
+val frostuneTestBuild: String = providers.gradleProperty("frostuneTestBuild").orElse("1").get()
+
 android {
     namespace = "com.echomusic.android"
     compileSdk = 35
@@ -12,15 +15,16 @@ android {
         applicationId = "com.echomusic.android"
         minSdk = 24
         targetSdk = 35
-        versionCode = 33
-        versionName = "2.1.1"
+        // 2.2.0 为当前开发版本，尚未发布；正式发布前保持 update.json 指向 2.1.1。
+        versionCode = 35
+        versionName = "2.2.0"
         vectorDrawables { useSupportLibrary = true }
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            versionNameSuffix = "-test-$frostuneTestBuild"
         }
         release {
             isMinifyEnabled = false

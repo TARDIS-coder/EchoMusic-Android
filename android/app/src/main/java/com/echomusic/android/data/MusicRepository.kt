@@ -2,6 +2,7 @@ package com.echomusic.android.data
 
 import com.echomusic.android.BuildConfig
 import com.echomusic.android.core.AppUpdate
+import com.echomusic.android.core.TimedValueCache
 import com.echomusic.android.core.UpdateCheckResult
 import com.echomusic.android.core.UpdateInfo
 import kotlinx.coroutines.CancellationException
@@ -9,12 +10,17 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** 业务数据入口：聚合接口调用，供 UI 与播放服务使用。 */
 class MusicRepository(private val api: KugouApi) {
     /** 外部歌单导入（复用 api 与独立 OkHttp 通道）。 */
     val importer: PlaylistImporter by lazy { PlaylistImporter(api, KugouClient()) }
+
+    private val mainFeedCache = TimedValueCache<MainFeed>(MAIN_FEED_TTL_MS)
+    private val mainFeedMutex = Mutex()
 
     suspend fun home(): HomeData = coroutineScope {
         val playlists = async { api.topPlaylists() }
@@ -29,8 +35,21 @@ class MusicRepository(private val api: KugouApi) {
      * 主界面数据：每日推荐（舞台唱片）+ 新歌速递（故事卡）+ 推荐歌单 + 两个榜单（各取前 3 首）。
      * 任一附加区块失败时降级为空，不影响首屏其余内容。
      */
-    suspend fun mainFeed(): MainFeed = coroutineScope {
-        val dailyDeferred = async { runCatching { api.dailyRecommend() }.getOrDefault(emptyList()) }
+    fun cachedMainFeed(): MainFeed? = mainFeedCache.get(monotonicMs())
+
+    suspend fun mainFeed(forceRefresh: Boolean = false): MainFeed {
+        if (!forceRefresh) mainFeedCache.get(monotonicMs())?.let { return it }
+        return mainFeedMutex.withLock {
+            if (!forceRefresh) mainFeedCache.get(monotonicMs())?.let { return@withLock it }
+            val feed = fetchMainFeed()
+            mainFeedCache.put(monotonicMs(), feed)
+            feed
+        }
+    }
+
+    private suspend fun fetchMainFeed(): MainFeed = coroutineScope {
+        // 可选区块失败时降级为空，但协程取消必须继续向上传播，不能把半成品或取消误当成成功缓存。
+        val dailyDeferred = async { optional(emptyList()) { api.dailyRecommend() } }
         val h = home()
         val daily = dailyDeferred.await()
         val boards = h.ranks.take(2)
@@ -38,7 +57,7 @@ class MusicRepository(private val api: KugouApi) {
             async {
                 ChartBlock(
                     board = board,
-                    songs = runCatching { api.rankSongs(board.rankId, 1, 3).songs }.getOrDefault(emptyList()),
+                    songs = optional(emptyList()) { api.rankSongs(board.rankId, 1, 3).songs },
                 )
             }
         }
@@ -50,6 +69,16 @@ class MusicRepository(private val api: KugouApi) {
             charts = chartDeferred.map { it.await() },
         )
     }
+
+    private suspend fun <T> optional(fallback: T, block: suspend () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        fallback
+    }
+
+    private fun monotonicMs(): Long = System.nanoTime() / 1_000_000L
 
     suspend fun hotKeywords(): List<String> = api.hotKeywords()
 
@@ -209,6 +238,9 @@ class MusicRepository(private val api: KugouApi) {
     private companion object {
         /** 有多少个源都给出可用清单（且都说不比当前新）就可以直接收尾，不再等其它源。 */
         const val AGREE_COUNT = 3
+
+        /** 首页聚合数据的内存缓存有效期：5 分钟。 */
+        const val MAIN_FEED_TTL_MS = 5 * 60 * 1000L
     }
 
     suspend fun songDetail(song: Song): SongDetail = api.songDetail(song)

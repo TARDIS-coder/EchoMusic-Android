@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -68,13 +69,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.echomusic.android.data.AppStyle
+import com.echomusic.android.ui.theme.EchoUltraGlass
 import com.echomusic.android.ui.theme.LocalBackdrop
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.LocalGlassStyle
+import com.echomusic.android.ui.theme.LocalLiquidGlassTheme
 import com.echomusic.android.ui.theme.LocalWinter
+import com.echomusic.android.ui.theme.applyEchoUltraGlass
+import com.echomusic.android.ui.theme.echoUltraGlassSpec
 import com.echomusic.android.ui.theme.glassBackground
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
@@ -219,6 +225,7 @@ fun GlassSegmentedTabs(
     val g = LocalGlassColors.current
     val dark = g.ink.luminance() > 0.5f
     val accent = MaterialTheme.colorScheme.primary
+    val liquidTheme = LocalLiquidGlassTheme.current
     val backdrop = LocalBackdrop.current
     val liquidBackdrop = backdrop?.takeIf {
         LocalGlassStyle.current == AppStyle.LIQUID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -235,6 +242,8 @@ fun GlassSegmentedTabs(
     val segWidthPx = ((barWidthPx - padPx * 2f) / count).coerceAtLeast(1f)
     val segWidthDp = with(density) { segWidthPx.toDp() }
     val swipeThresholdPx = with(density) { 24.dp.toPx() }
+    val ultra = EchoUltraGlass.isAvailable()
+    val liquidSpec = echoUltraGlassSpec(strong = false, light = true, dark = dark, theme = liquidTheme)
 
     val drag = remember {
         SegDragState(
@@ -283,37 +292,61 @@ fun GlassSegmentedTabs(
                                 backdrop = liquidBackdrop,
                                 shape = { shape },
                                 effects = {
-                                    vibrancy()
-                                    blur(radius = 4.dp.toPx())
-                                    val p = drag.press.value
-                                    if (p > 0.01f) {
-                                        lens(
-                                            refractionHeight = 8.dp.toPx() * p,
-                                            refractionAmount = 12.dp.toPx() * p,
-                                            depthEffect = true,
-                                            chromaticAberration = true,
+                                    if (ultra) {
+                                        padding = maxOf(padding, liquidSpec.frostSigmaDp.dp.toPx() * 2f)
+                                        colorControls(saturation = liquidSpec.saturation)
+                                        blur(radius = liquidSpec.frostSigmaDp.dp.toPx())
+                                        try {
+                                            applyEchoUltraGlass(shape, liquidSpec)
+                                        } catch (t: Throwable) {
+                                            lens(refractionHeight = 10.dp.toPx(), refractionAmount = 14.dp.toPx(), depthEffect = true)
+                                        }
+                                    } else {
+                                        vibrancy()
+                                        blur(radius = 4.dp.toPx())
+                                        val p = drag.press.value
+                                        if (p > 0.01f) {
+                                            lens(
+                                                refractionHeight = 8.dp.toPx() * p,
+                                                refractionAmount = 12.dp.toPx() * p,
+                                                depthEffect = true,
+                                                chromaticAberration = true,
+                                            )
+                                        }
+                                    }
+                                },
+                                highlight = if (ultra) {
+                                    null
+                                } else {
+                                    { Highlight(alpha = drag.press.value * (if (dark) 0.5f else 0.85f)) }
+                                },
+                                shadow = null,
+                                innerShadow = if (ultra) {
+                                    null
+                                } else {
+                                    {
+                                        val p = drag.press.value
+                                        InnerShadow(
+                                            radius = 8.dp * p,
+                                            color = Color.Black.copy(alpha = 0.15f),
+                                            alpha = p,
                                         )
                                     }
                                 },
-                                highlight = { Highlight(alpha = drag.press.value * (if (dark) 0.5f else 0.85f)) },
-                                shadow = null,
-                                innerShadow = {
-                                    val p = drag.press.value
-                                    InnerShadow(
-                                        radius = 8.dp * p,
-                                        color = Color.Black.copy(alpha = 0.15f),
-                                        alpha = p,
-                                    )
-                                },
-                                onDrawSurface = {
-                                    val p = drag.press.value
-                                    drawRect(if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.46f))
-                                    drawRect(accent.copy(alpha = 0.14f + 0.08f * p))
-                                    drawRect(
-                                        color = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f),
-                                        alpha = 1f - p,
-                                    )
-                                    drawRect(Color.Black.copy(alpha = 0.03f * p))
+                                onDrawSurface = if (ultra) {
+                                    null
+                                } else {
+                                    {
+                                        val p = drag.press.value
+                                        val surfaceTint = lerp(liquidTheme.tint, Color.White, if (dark) 0.75f else 0.20f)
+                                        drawRect(surfaceTint.copy(alpha = if (dark) 0.16f else 0.46f))
+                                        drawRect(liquidTheme.glow.copy(alpha = 0.14f + 0.08f * p))
+                                        drawRect(
+                                            color = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f),
+                                            alpha = 1f - p,
+                                        )
+                                        drawRect(Color.Black.copy(alpha = 0.03f * p))
+                                    }
                                 },
                             )
                         } else {
@@ -343,6 +376,7 @@ fun GlassSegmentedTabs(
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             if (segWidthPx <= 0f) return@awaitEachGesture
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val downX = down.position.x
                             val pillCenterX = (drag.value.value + 0.5f) * segWidthPx
                             val onPill = abs(downX - pillCenterX) <= segWidthPx * 0.62f

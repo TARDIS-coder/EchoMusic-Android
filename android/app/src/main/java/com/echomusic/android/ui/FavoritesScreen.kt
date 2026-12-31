@@ -56,6 +56,7 @@ import com.echomusic.android.ui.components.GlassSortPill
 import com.echomusic.android.ui.components.SortDialog
 import com.echomusic.android.ui.components.SortOption
 import com.echomusic.android.ui.components.focusRing
+import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glassBackground
 
@@ -120,8 +121,7 @@ fun FavoritesScreen(
                     modifier = Modifier
                         .height(34.dp)
                         .glassBackground(RoundedCornerShape(10.dp), elevation = 8.dp)
-                        .focusRing(RoundedCornerShape(10.dp))
-                        .clickable {
+                        .liquidClickable(RoundedCornerShape(10.dp)) {
                             // 播放全都用「当前显示出来」的列表（过滤 + 排序后）
                             playback.playAll(visible, 0, FAVORITES_SOURCE)
                             onOpenPlayer()
@@ -338,8 +338,7 @@ private fun FavoriteRow(
             .fillMaxWidth()
             .height(56.dp)
             .glassBackground(RoundedCornerShape(14.dp), elevation = 6.dp)
-            .focusRing(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .liquidClickable(RoundedCornerShape(14.dp), onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

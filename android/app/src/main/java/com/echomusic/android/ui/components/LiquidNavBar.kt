@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import com.echomusic.android.ui.Tab
 import com.echomusic.android.ui.theme.EchoUltraGlass
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalLiquidGlassTheme
 import com.echomusic.android.ui.theme.applyEchoUltraGlass
 import com.echomusic.android.ui.theme.echoUltraGlassSpec
 import com.kyant.backdrop.Backdrop
@@ -111,6 +113,7 @@ fun LiquidNavBar(
     val g = LocalGlassColors.current
     val dark = g.ink.luminance() > 0.5f
     val accent = MaterialTheme.colorScheme.primary
+    val liquidTheme = LocalLiquidGlassTheme.current
     val tabs = Tab.entries
     val count = tabs.size
     val index = tabs.indexOf(selected).coerceAtLeast(0)
@@ -159,8 +162,13 @@ fun LiquidNavBar(
     }
 
     val ultra = EchoUltraGlass.isAvailable()
-    val barSpec = echoUltraGlassSpec(strong = false, light = false, dark = dark)
-    val barTint = if (dark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.20f)
+    val barSpec = echoUltraGlassSpec(strong = false, light = false, dark = dark, theme = liquidTheme)
+    val capsuleSpec = echoUltraGlassSpec(strong = true, light = false, dark = dark, theme = liquidTheme)
+    val barTint = if (dark) {
+        lerp(liquidTheme.tint, Color.White, 0.55f).copy(alpha = 0.12f)
+    } else {
+        lerp(liquidTheme.tint, Color.White, 0.25f).copy(alpha = 0.22f)
+    }
     val shadowColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f)
     val tabWidthDp = with(density) { tabWidthPx.toDp() }
 
@@ -220,15 +228,15 @@ fun LiquidNavBar(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val p = drag.press.value
             if (p > 0.001f && tabWidthPx > 0f) {
-                drawRect(Color.White.copy(alpha = 0.06f * p), blendMode = BlendMode.Plus)
+                drawRect(liquidTheme.highlight.copy(alpha = 0.075f * p), blendMode = BlendMode.Plus)
                 val cx = edgePx + (drag.value.value + 0.5f) * tabWidthPx
                 val cy = size.height / 2f
                 val r = size.minDimension * 1.2f
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.12f * p),
-                            Color.White.copy(alpha = 0.06f * p),
+                            liquidTheme.highlight.copy(alpha = 0.16f * p),
+                            liquidTheme.glow.copy(alpha = 0.08f * p),
                             Color.Transparent,
                         ),
                         center = Offset(cx, cy),
@@ -262,40 +270,57 @@ fun LiquidNavBar(
                     backdrop = backdrop,
                     shape = { barShape },
                     effects = {
-                        vibrancy()
-                        blur(radius = 4.dp.toPx())
-                        val p = drag.press.value
-                        if (p > 0.01f) {
-                            lens(
-                                refractionHeight = 10.dp.toPx() * p,
-                                refractionAmount = 14.dp.toPx() * p,
-                                depthEffect = true,
-                                chromaticAberration = true,
+                        if (ultra) {
+                            padding = maxOf(padding, capsuleSpec.frostSigmaDp.dp.toPx() * 2f)
+                            colorControls(saturation = capsuleSpec.saturation)
+                            blur(radius = capsuleSpec.frostSigmaDp.dp.toPx())
+                            try {
+                                applyEchoUltraGlass(barShape, capsuleSpec)
+                            } catch (t: Throwable) {
+                                lens(refractionHeight = 14.dp.toPx(), refractionAmount = 26.dp.toPx(), depthEffect = true)
+                            }
+                        } else {
+                            vibrancy()
+                            blur(radius = 4.dp.toPx())
+                            val p = drag.press.value
+                            if (p > 0.01f) {
+                                lens(
+                                    refractionHeight = 10.dp.toPx() * p,
+                                    refractionAmount = 14.dp.toPx() * p,
+                                    depthEffect = true,
+                                    chromaticAberration = true,
+                                )
+                            }
+                        }
+                    },
+                    highlight = if (ultra) {
+                        null
+                    } else {
+                        { Highlight(alpha = drag.press.value * (if (dark) 0.5f else 0.85f)) }
+                    },
+                    shadow = null,
+                    innerShadow = if (ultra) {
+                        null
+                    } else {
+                        {
+                            val p = drag.press.value
+                            InnerShadow(
+                                radius = 8.dp * p,
+                                color = Color.Black.copy(alpha = 0.15f),
+                                alpha = p,
                             )
                         }
                     },
-                    highlight = { Highlight(alpha = drag.press.value * (if (dark) 0.5f else 0.85f)) },
-                    shadow = null,
-                    innerShadow = {
-                        val p = drag.press.value
-                        InnerShadow(
-                            radius = 8.dp * p,
-                            color = Color.Black.copy(alpha = 0.15f),
-                            alpha = p,
-                        )
-                    },
                     onDrawSurface = {
                         val p = drag.press.value
-                        // 玻璃底（浅色更白一点，深色用薄白）
-                        drawRect(if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.46f))
-                        // 主题色薄 tint：未按压 14%，按压时加浓到 22%
-                        drawRect(accent.copy(alpha = 0.14f + 0.08f * p))
-                        // 对应 CMX onDrawSurface：空闲时 10% 黑白底，按压时换成 3% 暗化
+                        // 选中胶囊的主题色薄层：静止 10%，按压升到 17%；顶部再加一道主题色反光
+                        drawRect(liquidTheme.glow.copy(alpha = 0.10f + 0.07f * p))
                         drawRect(
-                            color = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f),
-                            alpha = 1f - p,
+                            Brush.verticalGradient(
+                                0f to liquidTheme.highlight.copy(alpha = 0.10f + 0.06f * p),
+                                0.55f to Color.Transparent,
+                            ),
                         )
-                        drawRect(Color.Black.copy(alpha = 0.03f * p))
                     },
                 )
                 .snowCap(barShape, seed = 23, intensity = 0.68f),
@@ -329,6 +354,7 @@ fun LiquidNavBar(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         if (tabWidthPx <= 0f) return@awaitEachGesture
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         val downX = down.position.x
                         val pillCenterX = edgePx + (drag.value.value + 0.5f) * tabWidthPx
                         // 胶囊宽 tabWidth（按压时放大到 78/56），命中范围放宽一点，靠近边缘也能拖

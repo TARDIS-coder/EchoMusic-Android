@@ -49,6 +49,7 @@ import com.echomusic.android.BuildConfig
 import com.echomusic.android.R
 import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.GlassPanel
+import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.glassBackground
 import kotlinx.coroutines.delay
@@ -179,8 +180,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                         .enterAnimation(3, ready = arrived)
                         .height(34.dp)
                         .glassBackground(RoundedCornerShape(50), elevation = 6.dp)
-                        .focusRing(RoundedCornerShape(50))
-                        .clickable(onClick = onOpenUpdate)
+                        .liquidClickable(RoundedCornerShape(50), onClick = onOpenUpdate)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

@@ -148,8 +148,17 @@ fun EchoTheme(
     val scheme = remember(color, darkTheme, winter) {
         if (winter) WinterTheme.scheme() else schemeFor(color, darkTheme)
     }
+    // 液态玻璃的主题化令牌：冬日使用固定的冰蓝种子；其它主题跟随所选主题色与明暗。
+    val liquidGlass = remember(color, darkTheme, winter) {
+        LiquidGlassThemes.from(
+            seed = if (winter) WinterTheme.Primary else color.seed,
+            dark = if (winter) false else darkTheme,
+            winter = winter,
+        )
+    }
     CompositionLocalProvider(
         LocalGlassColors provides glass,
+        LocalLiquidGlassTheme provides liquidGlass,
         LocalWinter provides winter,
     ) {
         MaterialTheme(

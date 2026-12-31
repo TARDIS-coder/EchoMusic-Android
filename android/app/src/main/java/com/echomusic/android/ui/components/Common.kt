@@ -170,8 +170,7 @@ fun SongRow(
             .fillMaxWidth()
             .padding(vertical = 3.dp)
             .glassBackground(shape, strong = isPlaying, light = !isPlaying, elevation = if (isPlaying) 8.dp else 4.dp)
-            .focusRing(shape)
-            .clickable(onClick = onClick)
+            .liquidClickable(shape = shape, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

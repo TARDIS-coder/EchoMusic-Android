@@ -66,8 +66,7 @@ fun MiniPlayer(playback: PlaybackController, onOpen: () -> Unit, modifier: Modif
             .fillMaxWidth()
             .glass(shape = shape, strong = true, elevation = 14.dp)
             .clip(shape)
-            .focusRing(shape)
-            .clickable(onClick = onOpen)
+            .liquidClickable(shape = shape, onClick = onOpen)
             .padding(start = 13.dp, end = 13.dp, top = 9.dp, bottom = 11.dp),
     ) {
         // 进度条：轨道 + 已播段 + 末端圆点（支持点击定位与按住拖动）

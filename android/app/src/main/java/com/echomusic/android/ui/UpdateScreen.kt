@@ -98,6 +98,7 @@ import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.WinterMark
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.focusRing
+import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.theme.GlassColors
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.LocalWinter
@@ -436,8 +437,7 @@ private fun PillButton(
                     Modifier.glassBackground(shape, elevation = 6.dp)
                 },
             )
-            .focusRing(shape)
-            .clickable(onClick = onClick)
+            .liquidClickable(shape, onClick = onClick)
             .padding(horizontal = 26.dp),
         contentAlignment = Alignment.Center,
     ) {

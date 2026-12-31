@@ -51,8 +51,7 @@ fun GlassSortPill(
         modifier = modifier
             .height(40.dp)
             .glassBackground(RoundedCornerShape(50), strong = true, elevation = 8.dp)
-            .focusRing(RoundedCornerShape(50))
-            .clickable(onClick = onClick)
+            .liquidClickable(shape = RoundedCornerShape(50), onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -110,8 +109,7 @@ fun SortDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .focusRing(RoundedCornerShape(12.dp))
-                            .clickable { onSelect(index) }
+                            .liquidClickable(RoundedCornerShape(12.dp)) { onSelect(index) }
                             .padding(vertical = 6.dp, horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

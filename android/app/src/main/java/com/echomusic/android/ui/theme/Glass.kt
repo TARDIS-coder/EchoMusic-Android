@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -134,6 +135,7 @@ fun Modifier.glass(
 ): Modifier {
     val g = LocalGlassColors.current
     val backdrop = LocalBackdrop.current
+    val liquidTheme = LocalLiquidGlassTheme.current
     // 冬日：每个玻璃组件上沿都盖一层有起伏的积雪（非冬日时 snowCap 原样返回）
     val snowSeed = elevation.value.toInt() * 7 + (if (strong) 11 else 0) + (if (light) 3 else 0)
     val snowIntensity = when {
@@ -145,7 +147,7 @@ fun Modifier.glass(
         backdrop != null &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     ) {
-        return liquidGlass(backdrop, shape, strong, light, elevation, g)
+        return liquidGlass(backdrop, shape, strong, light, elevation, g, liquidTheme)
             .snowCap(shape, seed = snowSeed, intensity = snowIntensity)
     }
     val dark = g.ink.luminance() > 0.5f
@@ -205,6 +207,7 @@ private fun Modifier.liquidGlass(
     light: Boolean,
     elevation: Dp,
     g: GlassColors,
+    theme: LiquidGlassTheme,
 ): Modifier {
     val dark = g.ink.luminance() > 0.5f
     val base = this
@@ -212,7 +215,7 @@ private fun Modifier.liquidGlass(
         .clip(shape)
 
     if (EchoUltraGlass.isAvailable()) {
-        val spec = echoUltraGlassSpec(strong = strong, light = light, dark = dark)
+        val spec = echoUltraGlassSpec(strong = strong, light = light, dark = dark, theme = theme)
         return base.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
@@ -236,7 +239,20 @@ private fun Modifier.liquidGlass(
             highlight = null,
             shadow = null,
             onDrawSurface = null,
-            onDrawFront = null,
+            // 超光学材质之上再叠一层很薄的主题色斜向光泽（不遮文字，只随主题色变冷暖）
+            onDrawFront = {
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            theme.highlight.copy(alpha = theme.sheenAlpha),
+                            Color.Transparent,
+                            theme.glow.copy(alpha = theme.sheenAlpha * 0.42f),
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    ),
+                )
+            },
         )
     }
 
@@ -250,6 +266,8 @@ private fun Modifier.liquidGlass(
     } * if (dark) 0.5f else 1f
     val borderAlpha = if (dark) 0.22f else 0.72f
     val highlightAlpha = if (dark) 0.45f else 0.85f
+    // 兜底路径的薄白把深色主题的暗 tint 提亮，避免变成一块深色玻璃；亮边用主题化 rim 色。
+    val surfaceTint = if (dark) lerp(theme.tint, Color.White, 0.72f) else theme.tint
     val blurRadius = if (strong) 7.dp else 5.dp
     val refraction = if (strong) 30.dp else 22.dp
     return base.drawBackdrop(
@@ -278,9 +296,9 @@ private fun Modifier.liquidGlass(
             // 薄白 tint 也做成上亮下淡的渐变，避免整块玻璃「一片平白」
             drawRect(
                 Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = (tint * 1.35f).coerceAtMost(1f)),
-                    0.45f to Color.White.copy(alpha = tint),
-                    1f to Color.White.copy(alpha = tint * 0.62f),
+                    0f to surfaceTint.copy(alpha = (tint * 1.35f).coerceAtMost(1f)),
+                    0.45f to surfaceTint.copy(alpha = tint),
+                    1f to surfaceTint.copy(alpha = tint * 0.62f),
                 ),
             )
         },
@@ -288,9 +306,9 @@ private fun Modifier.liquidGlass(
             drawShapeBorder(
                 shape = shape,
                 brush = Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = borderAlpha),
-                    0.55f to Color.White.copy(alpha = borderAlpha * 0.7f),
-                    1f to Color.White.copy(alpha = borderAlpha * 0.42f),
+                    0f to theme.rim.copy(alpha = borderAlpha),
+                    0.55f to theme.rim.copy(alpha = borderAlpha * 0.7f),
+                    1f to theme.rim.copy(alpha = borderAlpha * 0.42f),
                 ),
                 strokeWidth = 1.2.dp.toPx(),
             )
@@ -316,15 +334,16 @@ private fun DrawScope.drawShapeBorder(shape: Shape, brush: Brush, strokeWidth: F
 
 /**
  * 独立窗口（Dialog / ModalBottomSheet）用的背景层：拿不到主窗口的 `LayerBackdrop`，
- * 这里现画一张「灰阶渐变 + 两块中性柔光」当折射源，尺寸取玻璃卡片自身大小。
+ * 这里现画一张「灰阶渐变 + 主题色轻染的柔光」当折射源，尺寸取玻璃卡片自身大小。
  *
- * 注意：这里**不再**使用主题色板（渐变 + 彩色柔光斑只属于主界面背景，由 `GlassBackdrop` 铺，
- * 见题设「独立配色只可用于背景」）。弹窗的玻璃只折射淡淡的中性明暗，不再自带一套主题色底。
+ * 2.1.1 液态玻璃重构：中性灰阶底上加入非常淡的主题色 rim / glow 柔光，
+ * 让独立窗口里的玻璃也能跟随主题色变化，同时不抢主界面背景的视觉重心。
  */
 @Composable
 fun rememberCanvasGlassBackdrop(): Backdrop {
     val dark = LocalGlassColors.current.ink.luminance() > 0.5f
-    val onDraw: DrawScope.() -> Unit = remember(dark) {
+    val theme = LocalLiquidGlassTheme.current
+    val onDraw: DrawScope.() -> Unit = remember(dark, theme) {
         {
             val base = if (dark) {
                 listOf(Color(0xFF10131B), Color(0xFF181C26), Color(0xFF0C0F16))
@@ -335,10 +354,11 @@ fun rememberCanvasGlassBackdrop(): Backdrop {
             val w = size.width
             val h = size.height
             val r = maxOf(w, h)
-            val light = if (dark) Color(0xFF8E9DBB) else Color(0xFFFFFFFF)
-            val shade = if (dark) Color(0xFF272D3C) else Color(0xFFC6CFE2)
+            val light = lerp(if (dark) Color(0xFF8E9DBB) else Color.White, theme.rim, 0.35f)
+            val shade = lerp(if (dark) Color(0xFF272D3C) else Color(0xFFC6CFE2), theme.tint, 0.45f)
             drawAuroraBlob(light, Offset(w * 0.16f, h * 0.12f), r * 0.62f, if (dark) 0.5f else 0.9f)
             drawAuroraBlob(shade, Offset(w * 0.88f, h * 0.86f), r * 0.7f, if (dark) 0.85f else 0.5f)
+            drawAuroraBlob(theme.glow, Offset(w * 0.82f, h * 0.08f), r * 0.5f, if (dark) 0.28f else 0.20f)
         }
     }
     return rememberCanvasBackdrop(onDraw)
@@ -361,9 +381,9 @@ private fun DrawScope.drawAuroraBlob(color: Color, center: Offset, radius: Float
 }
 
 /**
- * 给 Dialog / ModalBottomSheet 的独立窗口内容套一层中性背景层：
- * 里面的玻璃卡片照常走液态玻璃的折射 / 高光，但折射源是灰阶中性底（[rememberCanvasGlassBackdrop]），
- * 不再给每个弹窗单独铺一套主题色渐变 —— 主题色渐变与柔光斑只属于主界面背景。
+ * 给 Dialog / ModalBottomSheet 的独立窗口内容套一层背景层：
+ * 里面的玻璃卡片照常走液态玻璃的折射 / 高光，折射源是灰阶底加很淡的主题色柔光（[rememberCanvasGlassBackdrop]），
+ * 既跟随主题色，又不会抢主界面背景的视觉重心。
  */
 @Composable
 fun GlassWindow(content: @Composable () -> Unit) {
@@ -393,6 +413,7 @@ fun AuroraBlob(color: Color, size: Dp, modifier: Modifier = Modifier, intensity:
 fun GlassBackdrop(modifier: Modifier = Modifier) {
     val g = LocalGlassColors.current
     val liquid = LocalGlassStyle.current == AppStyle.LIQUID
+    val theme = LocalLiquidGlassTheme.current
     val boost = if (liquid) 1.35f else 1f
     val scale = if (liquid) 1.32f else 1f
     Box(
@@ -424,6 +445,17 @@ fun GlassBackdrop(modifier: Modifier = Modifier) {
                 .align(Alignment.BottomStart)
                 .offset(x = 25.dp, y = (-160).dp),
         )
+        // 液态玻璃下再加一团完全由主题色派生的光晕：换主题色时玻璃的折射内容与高光一起联动
+        if (liquid) {
+            AuroraBlob(
+                color = theme.glow,
+                size = 300.dp,
+                intensity = 0.42f,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(x = 40.dp, y = (-110).dp),
+            )
+        }
     }
 }
 

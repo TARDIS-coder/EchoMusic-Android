@@ -57,6 +57,7 @@ import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.PlayTriangle
 import com.echomusic.android.ui.components.focusRing
+import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glassBackground
 import androidx.compose.ui.layout.ContentScale
@@ -217,8 +218,7 @@ private fun ProfileCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .glassBackground(shape, elevation = 12.dp)
-                .focusRing(shape)
-                .clickable(onClick = onClick),
+                .liquidClickable(shape, onClick = onClick),
         ) {
             // 背景条：登录后优先展示酷狗账号的背景图，没拿到就用主题色渐变兜底
             ProfileCover(session = session)
@@ -382,8 +382,7 @@ private fun RecentPlayCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxHeight()
             .glassBackground(shape, elevation = 10.dp)
-            .focusRing(shape)
-            .clickable(onClick = onClick)
+            .liquidClickable(shape, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -635,8 +634,7 @@ private fun WideActionCard(
         modifier = Modifier
             .fillMaxWidth()
             .glassBackground(shape, elevation = 10.dp)
-            .focusRing(shape)
-            .clickable(onClick = onClick)
+            .liquidClickable(shape, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -680,8 +678,7 @@ private fun ThinListCard(icon: ImageVector, text: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(48.dp)
             .glassBackground(shape, elevation = 8.dp)
-            .focusRing(shape)
-            .clickable(onClick = onClick)
+            .liquidClickable(shape, onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

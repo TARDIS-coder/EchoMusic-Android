@@ -44,6 +44,7 @@ import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.GlassSegmentedTabs
+import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.theme.LocalWinter
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -150,7 +151,7 @@ fun SettingsScreen(
                                     title = "清除续播记录",
                                     subtitle = "删除所有歌曲的断点位置与队列快照",
                                     onClick = {
-                                        Session.clearResumePositions()
+                                        playback.clearResumeRecords()
                                         playback.notify("续播记录已清除")
                                     },
                                 )
@@ -334,7 +335,7 @@ internal fun SettingSwitchRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onCheckedChange(!checked) }
+                .liquidClickable(RoundedCornerShape(10.dp)) { onCheckedChange(!checked) }
                 .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -438,7 +439,11 @@ internal fun SettingRow(
     onClick: (() -> Unit)? = null,
     showChevron: Boolean = false,
 ) {
-    val clickable = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    val clickable = if (onClick != null) {
+        Modifier.liquidClickable(RoundedCornerShape(10.dp), onClick = onClick)
+    } else {
+        Modifier
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -500,7 +505,7 @@ internal fun <T> OptionDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelect(option) }
+                            .liquidClickable(RoundedCornerShape(10.dp)) { onSelect(option) }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
