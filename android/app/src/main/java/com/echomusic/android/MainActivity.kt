@@ -33,7 +33,9 @@ import com.echomusic.android.data.Session
 import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.data.mainFeedCoverUrls
 import com.echomusic.android.ui.AppRoot
+import com.echomusic.android.ui.AppThemeSignature
 import com.echomusic.android.ui.SplashOverlay
+import com.echomusic.android.ui.ThemeSwitchOverlay
 import com.echomusic.android.ui.theme.EchoTheme
 import com.echomusic.android.ui.theme.resolveDarkTheme
 import kotlinx.coroutines.CancellationException
@@ -60,6 +62,7 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             val effectiveDark = resolveDarkTheme(darkTheme, themeColor, winter, anime)
+            val themeSignature = AppThemeSignature(appTheme, themeColor, effectiveDark)
             val view = LocalView.current
             SideEffect {
                 val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -112,6 +115,8 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
+                    // 主题切换过渡：不重建主界面，只用旧主题底色 + 小徽章淡出，避免重复组合 AppRoot。
+                    ThemeSwitchOverlay(signature = themeSignature)
                 }
             }
         }

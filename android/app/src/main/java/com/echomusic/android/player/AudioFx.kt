@@ -79,6 +79,23 @@ object AudioFx {
         }
     }
 
+    /** 数据导入后重新读取 Session 中的音效参数，并立即应用到已经连接的音效实例。 */
+    fun reloadFromSession() {
+        val preset = EqPreset.fromName(Session.audioFxPreset)
+        _state.update {
+            it.copy(
+                enabled = Session.audioFxEnabled,
+                preset = preset,
+                bass = Session.audioFxBass,
+                loudness = Session.audioFxLoudness,
+                spectrumOn = Session.audioFxSpectrum,
+                bandLevels = if (preset == EqPreset.CUSTOM) Session.audioFxBands() else it.bandLevels,
+            )
+        }
+        applyAll()
+        if (_state.value.spectrumOn) startVisualizer() else stopVisualizer()
+    }
+
     /** PlaybackService 在拿到 audioSessionId 时调用。 */
     fun attach(id: Int) {
         if (id <= 0) return

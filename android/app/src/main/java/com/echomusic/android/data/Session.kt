@@ -546,6 +546,14 @@ object Session {
         prefs.edit().remove("search_history").apply()
     }
 
+    /** 数据导入：整体替换搜索历史（去重、去空并保留最近 12 条）。 */
+    fun replaceSearchHistory(list: List<String>) {
+        val clean = list.mapNotNull { it.trim().takeIf { s -> s.isNotEmpty() } }.distinct().take(12)
+        val arr = JSONArray()
+        clean.forEach { arr.put(it) }
+        prefs.edit().putString("search_history", arr.toString()).apply()
+    }
+
     // ---------- 本地 / 导入歌单 ----------
 
     fun localPlaylists(): List<LocalPlaylist> = LocalPlaylist.listFromJson(prefs.getString("local_playlists", null))
@@ -617,6 +625,17 @@ object Session {
         prefs.edit().remove("resume_positions").apply()
     }
 
+    /** 数据导入：整体替换单曲续播位置（保留非负值，最多 200 条）。 */
+    fun replaceResumePositions(positions: Map<String, Long>) {
+        val clean = positions.entries
+            .filter { it.key.isNotBlank() }
+            .takeLast(200)
+            .associate { it.key to it.value.coerceAtLeast(0L) }
+        val o = JSONObject()
+        for ((k, v) in clean) o.put(k, v)
+        prefs.edit().putString("resume_positions", o.toString()).apply()
+    }
+
     // ---------- 私人 FM 不喜欢 ----------
 
     fun fmDisliked(): Set<String> {
@@ -634,5 +653,23 @@ object Session {
         val arr = JSONArray()
         next.forEach { arr.put(it) }
         prefs.edit().putString("fm_disliked", arr.toString()).apply()
+    }
+
+    /** 数据导入：整体替换私人 FM 的不喜欢歌曲列表（最多 200 条）。 */
+    fun replaceFmDisliked(ids: Set<String>) {
+        val clean = ids.filter { it.isNotBlank() }.distinct().take(200)
+        val arr = JSONArray()
+        clean.forEach { arr.put(it) }
+        prefs.edit().putString("fm_disliked", arr.toString()).apply()
+    }
+
+    /** 数据导入：整体替换听歌时长原始 JSON，并通知「我的」页刷新。 */
+    fun replaceListeningStats(raw: String?) {
+        if (raw.isNullOrBlank()) {
+            prefs.edit().remove("listen_time").apply()
+        } else {
+            prefs.edit().putString("listen_time", raw).apply()
+        }
+        _listenVersion.value = _listenVersion.value + 1
     }
 }

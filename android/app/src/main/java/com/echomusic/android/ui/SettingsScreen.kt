@@ -43,6 +43,7 @@ import com.echomusic.android.BuildConfig
 import com.echomusic.android.R
 import com.echomusic.android.core.Format
 import com.echomusic.android.data.DataExporter
+import com.echomusic.android.data.DataImporter
 import com.echomusic.android.data.AppTheme
 import com.echomusic.android.data.Quality
 import com.echomusic.android.data.Session
@@ -91,6 +92,8 @@ fun SettingsScreen(
     var showQuality by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
+    var pendingBackup by remember { mutableStateOf<DataImporter.ParsedBackup?>(null) }
+    var importBusy by remember { mutableStateOf(false) }
 
     var category by rememberSaveable { mutableStateOf(SettingsCategory.Play) }
     val exportScope = rememberCoroutineScope()
@@ -106,6 +109,24 @@ fun SettingsScreen(
                     throw e
                 } catch (e: Exception) {
                     playback.notify("导出失败：${Format.friendlyMessage(e)}")
+                }
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            exportScope.launch {
+                importBusy = true
+                try {
+                    pendingBackup = DataImporter.read(context, uri)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    playback.notify("导入失败：${Format.friendlyMessage(e)}")
+                } finally {
+                    importBusy = false
                 }
             }
         }
@@ -251,6 +272,18 @@ fun SettingsScreen(
                                     showChevron = true,
                                 )
                                 SettingRow(
+                                    title = "导入数据",
+                                    subtitle = if (importBusy) {
+                                        "正在读取备份…"
+                                    } else {
+                                        "从 Frostune JSON 备份恢复收藏、歌单、历史、续播与偏好（不含登录凭证）"
+                                    },
+                                    onClick = if (importBusy) null else {
+                                        { importLauncher.launch(arrayOf("*/*")) }
+                                    },
+                                    showChevron = !importBusy,
+                                )
+                                SettingRow(
                                     title = "清空搜索历史",
                                     onClick = {
                                         Session.clearSearchHistory()
@@ -363,6 +396,60 @@ fun SettingsScreen(
                 playback.notify("播放倍速：${speedLabel(it)}")
             },
             onDismiss = { showSpeed = false },
+        )
+    }
+
+    pendingBackup?.let { backup ->
+        val s = backup.summary
+        GlassDialog(
+            onDismissRequest = { if (!importBusy) pendingBackup = null },
+            title = { Text("导入数据") },
+            text = {
+                Column {
+                    Text("来源：Frostune ${backup.sourceAppVersion} · ${backup.exportedAt}")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "将覆盖当前本地数据：收藏 ${s.favorites} 首、历史 ${s.history} 首、" +
+                            "搜索历史 ${s.searchHistory} 条、本地/导入歌单 ${s.localPlaylists} 个、" +
+                            "本地歌曲 ${s.localSongs} 首、续播位置 ${s.resumePositions} 条、" +
+                            "FM 不喜欢 ${s.fmDisliked} 条。",
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "偏好与音效设置${if (s.hasListeningStats) "、听歌时长" else ""}也会恢复。" +
+                            "登录状态与酷狗 token 不会恢复；若当前已登录同一账号，只会同步昵称、头像等显示资料。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !importBusy,
+                    onClick = {
+                        importBusy = true
+                        exportScope.launch {
+                            try {
+                                DataImporter.apply(context, backup, playback)
+                                pendingBackup = null
+                                playback.notify(
+                                    "导入完成：收藏 ${s.favorites} 首、历史 ${s.history} 首、" +
+                                        "歌单 ${s.localPlaylists} 个",
+                                )
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                playback.notify("导入失败：${Format.friendlyMessage(e)}")
+                            } finally {
+                                importBusy = false
+                            }
+                        }
+                    },
+                ) { Text(if (importBusy) "导入中…" else "导入并覆盖") }
+            },
+            dismissButton = {
+                TextButton(enabled = !importBusy, onClick = { pendingBackup = null }) { Text("取消") }
+            },
         )
     }
 }

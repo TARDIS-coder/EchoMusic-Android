@@ -584,6 +584,40 @@ class PlaybackController(private val app: Application) {
         Session.saveHistory(emptyList())
     }
 
+    /**
+     * 数据导入后同步控制器内存状态：
+     * 收藏 / 历史立即替换，播放偏好重新应用；备份包含队列时按 Session 的队列快照重建并暂停。
+     * 备份不含 queue 字段（旧备份 / 不完整备份）时传 `reloadQueue = false`，不打断当前播放。
+     */
+    fun applyImportedData(reloadQueue: Boolean = true) {
+        _favorites.value = Session.favorites()
+        _history.value = Session.history()
+        userVolume = Session.appVolume.coerceIn(0f, 1f)
+        fadeFactor = 1f
+        val c = controller ?: return
+        runCatching { c.setPlaybackParameters(PlaybackParameters(Session.playbackSpeed)) }
+        c.volume = userVolume
+        if (!reloadQueue) return
+
+        val qs = Session.queueState()
+        if (qs == null || qs.songs.isEmpty()) {
+            runCatching { c.stop() }
+            c.clearMediaItems()
+            _positionMs.value = 0L
+            syncAll()
+            return
+        }
+        SongRegistry.putAll(qs.songs)
+        sourceKey = qs.sourceKey
+        c.setMediaItems(qs.songs.map { it.toMediaItem() }, qs.index, qs.positionMs)
+        c.repeatMode = qs.repeatMode
+        c.shuffleModeEnabled = qs.shuffle
+        c.prepare()
+        c.pause()
+        _positionMs.value = qs.positionMs
+        syncAll()
+    }
+
     private fun Song.toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(id)
         .setUri("echomusic://song/$id")
