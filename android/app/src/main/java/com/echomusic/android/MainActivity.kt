@@ -25,6 +25,7 @@ import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.ui.AppRoot
 import com.echomusic.android.ui.SplashOverlay
 import com.echomusic.android.ui.theme.EchoTheme
+import com.echomusic.android.ui.theme.resolveDarkTheme
 
 /** 启动动画是否已经播过（进程级，旋转屏幕 / Activity 重建不再重播）。 */
 private var splashShown = false
@@ -43,15 +44,16 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.WINTER -> false
                 ThemeMode.DARK -> true
             }
+            val effectiveDark = resolveDarkTheme(darkTheme, themeColor, winter)
             val view = LocalView.current
             SideEffect {
                 val window = (view.context as? Activity)?.window ?: return@SideEffect
                 WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !darkTheme
-                    isAppearanceLightNavigationBars = !darkTheme
+                    isAppearanceLightStatusBars = !effectiveDark
+                    isAppearanceLightNavigationBars = !effectiveDark
                 }
             }
-            EchoTheme(darkTheme = darkTheme, color = themeColor, winter = winter) {
+            EchoTheme(darkTheme = effectiveDark, color = themeColor, winter = winter) {
                 // 2.1.1 启动动画：每次冷启动播一次（同进程内旋转屏幕不重播），播完自动淡出露出主界面
                 var splash by remember { mutableStateOf(!splashShown) }
                 Box(modifier = Modifier.fillMaxSize()) {

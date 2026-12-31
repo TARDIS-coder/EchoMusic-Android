@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.MutatorMutex
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -111,6 +112,8 @@ fun LiquidNavBar(
     val dark = g.ink.luminance() > 0.5f
     val accent = MaterialTheme.colorScheme.primary
     val liquidTheme = LocalLiquidGlassTheme.current
+    // 仅纯白主题：白色玻璃胶囊与白色底栏 / 背景容易融在一起，额外加中性色对比；其他主题保持原样
+    val pureWhite = g.solid && liquidTheme.seed.luminance() > 0.99f
     val tabs = Tab.entries
     val count = tabs.size
     val index = tabs.indexOf(selected).coerceAtLeast(0)
@@ -165,6 +168,11 @@ fun LiquidNavBar(
         lerp(Color.White, liquidTheme.tint, 0.18f)
     }
     val shadowColor = Color.Black.copy(alpha = if (dark) 0.20f else 0.10f)
+    val capsuleShadowColor = if (pureWhite) {
+        Color.Black.copy(alpha = if (dark) 0.28f else 0.20f)
+    } else {
+        shadowColor
+    }
     val tabWidthDp = with(density) { tabWidthPx.toDp() }
 
     Box(
@@ -259,8 +267,8 @@ fun LiquidNavBar(
                     elevation = 8.dp,
                     shape = barShape,
                     clip = false,
-                    ambientColor = shadowColor,
-                    spotColor = shadowColor,
+                    ambientColor = capsuleShadowColor,
+                    spotColor = capsuleShadowColor,
                 )
                 .drawBackdrop(
                     backdrop = backdrop,
@@ -288,6 +296,10 @@ fun LiquidNavBar(
                     onDrawSurface = {
                         val p = drag.press.value
                         drawRect(surfaceTint.copy(alpha = 0.40f))
+                        if (pureWhite) {
+                            // 纯白下用墨色薄层压出胶囊轮廓（深色模式反转为提亮），避免白玻璃在白底上看不见
+                            drawRect(g.ink.copy(alpha = if (dark) 0.12f else 0.10f))
+                        }
                         // 选中项主题色薄层 + 顶部反光：静止约 8%，按压升到约 16%
                         drawRect(liquidTheme.glow.copy(alpha = 0.08f + 0.08f * p))
                         drawRect(
@@ -296,6 +308,17 @@ fun LiquidNavBar(
                                 0.55f to Color.Transparent,
                             ),
                         )
+                    },
+                )
+                .then(
+                    if (pureWhite) {
+                        Modifier.border(
+                            width = 1.dp,
+                            color = g.ink.copy(alpha = if (dark) 0.28f else 0.20f),
+                            shape = barShape,
+                        )
+                    } else {
+                        Modifier
                     },
                 )
                 .snowCap(barShape, seed = 23, intensity = 0.68f),

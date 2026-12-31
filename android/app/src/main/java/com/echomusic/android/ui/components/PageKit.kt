@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatorMutex
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -315,6 +316,8 @@ fun GlassSegmentedTabs(
     val dark = g.ink.luminance() > 0.5f
     val accent = MaterialTheme.colorScheme.primary
     val liquidTheme = LocalLiquidGlassTheme.current
+    // 仅纯白主题：白色玻璃滑钮叠在白色分段条上时，用中性墨色薄层与描边把轮廓拉出来
+    val pureWhite = g.solid && liquidTheme.seed.luminance() > 0.99f
     val surfaceTint = if (dark) {
         lerp(Color(0xFF252528), liquidTheme.tint, 0.22f)
     } else {
@@ -405,6 +408,9 @@ fun GlassSegmentedTabs(
                                 onDrawSurface = {
                                     val p = drag.press.value
                                     drawRect(surfaceTint.copy(alpha = 0.40f))
+                                    if (pureWhite) {
+                                        drawRect(g.ink.copy(alpha = if (dark) 0.12f else 0.10f))
+                                    }
                                     drawRect(liquidTheme.glow.copy(alpha = 0.08f + 0.08f * p))
                                     drawRect(
                                         Brush.verticalGradient(
@@ -416,6 +422,17 @@ fun GlassSegmentedTabs(
                             )
                         } else {
                             Modifier.background(MaterialTheme.colorScheme.surface, shape)
+                        },
+                    )
+                    .then(
+                        if (pureWhite && liquidBackdrop != null) {
+                            Modifier.border(
+                                width = 1.dp,
+                                color = g.ink.copy(alpha = if (dark) 0.28f else 0.20f),
+                                shape = shape,
+                            )
+                        } else {
+                            Modifier
                         },
                     )
                     .snowCap(shape, seed = 31, intensity = 0.68f),

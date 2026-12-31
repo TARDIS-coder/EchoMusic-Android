@@ -300,7 +300,7 @@ fun PureThemeColorSettingRow() {
         subtitle = if (winter) {
             "冬日主题自带冰雪配色，不受主题色影响；切回其它主题后恢复所选主题色"
         } else {
-            "整个背景只铺一块平涂纯色，无渐变、无极光光斑；纯白为默认"
+            "整个背景只铺一块平涂纯色，无渐变、无极光光斑；纯白为默认，纯黑自动使用深色界面"
         },
         onClick = if (winter) null else ({ show = true }),
         showChevron = !winter,

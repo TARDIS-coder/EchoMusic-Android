@@ -147,6 +147,16 @@ fun darkSchemeFor(seed: Color): ColorScheme = darkColorScheme(
 fun schemeFor(color: ThemeColor, dark: Boolean): ColorScheme =
     if (dark) darkSchemeFor(color.readableSolidSeed(true)) else lightSchemeFor(color.readableSolidSeed(false))
 
+/**
+ * 纯黑主题是一套完整的深色主题：即使系统 / 用户当前选的是浅色，也强制按深色方案渲染，
+ * 否则纯黑只会变成黑色强调色 + 近白背景，看起来像「没生效」。
+ * 其他主题色仍严格跟随传入的明暗模式；冬日主题单独忽略主题色。
+ */
+fun resolveDarkTheme(darkTheme: Boolean, color: ThemeColor, winter: Boolean = false): Boolean {
+    if (winter) return false
+    return darkTheme || color == ThemeColor.PURE_BLACK
+}
+
 private val EchoTypography = Typography(
     headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
     headlineSmall = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
@@ -168,26 +178,27 @@ fun EchoTheme(
     winter: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val effectiveDark = resolveDarkTheme(darkTheme, color, winter)
     // 玻璃令牌跟随明暗与主题色：极光用设计稿色板，其它配色由种子色派生出渐变与柔光斑。
     // 冬日主题是一套独立的冰雪配色，忽略主题色（color）与深色模式。
-    val glass = remember(color, darkTheme, winter) {
+    val glass = remember(color, effectiveDark, winter) {
         if (winter) {
             WinterTheme.glass()
         } else {
             when (color.group) {
-                ThemeColorGroup.GRADIENT -> GlassTokens.forTheme(color.glassSeed, darkTheme)
-                ThemeColorGroup.SOLID -> GlassTokens.forSolid(color.seed, darkTheme)
+                ThemeColorGroup.GRADIENT -> GlassTokens.forTheme(color.glassSeed, effectiveDark)
+                ThemeColorGroup.SOLID -> GlassTokens.forSolid(color.seed, effectiveDark)
             }
         }
     }
-    val scheme = remember(color, darkTheme, winter) {
-        if (winter) WinterTheme.scheme() else schemeFor(color, darkTheme)
+    val scheme = remember(color, effectiveDark, winter) {
+        if (winter) WinterTheme.scheme() else schemeFor(color, effectiveDark)
     }
     // 液态玻璃的主题化令牌：冬日使用固定的冰蓝种子；其它主题跟随所选主题色与明暗。
-    val liquidGlass = remember(color, darkTheme, winter) {
+    val liquidGlass = remember(color, effectiveDark, winter) {
         LiquidGlassThemes.from(
             seed = if (winter) WinterTheme.Primary else color.seed,
-            dark = if (winter) false else darkTheme,
+            dark = if (winter) false else effectiveDark,
             winter = winter,
         )
     }

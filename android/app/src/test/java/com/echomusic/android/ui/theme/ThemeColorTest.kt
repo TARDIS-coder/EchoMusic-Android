@@ -1,9 +1,11 @@
 package com.echomusic.android.ui.theme
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.echomusic.android.data.ThemeColor
 import com.echomusic.android.data.ThemeColorGroup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -84,5 +86,16 @@ class ThemeColorTest {
         assertTrue("纯白主题在浅色表面上不能直接用纯白作为图标/文字强调色", light.primary.luminance() < 0.5f)
         val dark = schemeFor(ThemeColor.PURE_WHITE, dark = true)
         assertTrue("纯白主题在深色模式下应有明亮的强调色", dark.primary.luminance() > 0.5f)
+    }
+
+    @Test
+    fun pureBlackForcesADarkAppearanceWithoutAffectingOtherThemes() {
+        assertTrue("纯黑主题在浅色模式下也必须使用深色界面", resolveDarkTheme(false, ThemeColor.PURE_BLACK))
+        assertFalse("冬日主题依然是固定的浅色冰雪主题", resolveDarkTheme(false, ThemeColor.PURE_BLACK, winter = true))
+        assertFalse("纯白主题在浅色模式下保持浅色", resolveDarkTheme(false, ThemeColor.PURE_WHITE))
+        assertTrue("纯白主题在深色模式下保持深色", resolveDarkTheme(true, ThemeColor.PURE_WHITE))
+        assertTrue("其他主题色继续跟随深色模式", resolveDarkTheme(true, ThemeColor.PURE_BLUE))
+        val black = GlassTokens.forSolid(ThemeColor.PURE_BLACK.seed, dark = true)
+        assertEquals(Color.Black, black.gradient.first())
     }
 }
