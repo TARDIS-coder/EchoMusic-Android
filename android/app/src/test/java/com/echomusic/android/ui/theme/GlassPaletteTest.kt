@@ -90,11 +90,13 @@ class GlassPaletteTest {
     }
 
     @Test
-    fun defaultThemeKeepsDesignPalette() {
+    fun frostThemeUsesEnhancedAuroraPalette() {
         assertEquals(GlassTokens.Light, GlassTokens.forTheme(null, dark = false))
         assertEquals(GlassTokens.Dark, GlassTokens.forTheme(null, dark = true))
-        // 默认调色板就是设计稿的粉蓝紫
-        assertEquals(listOf(Color(0xFFD6E4FF), Color(0xFFEADCFF), Color(0xFFD4F1FF)), GlassTokens.Light.gradient)
+        // 2.2.0：极光仍是固定粉蓝紫，但渐变与柔光加深、加饱和，让液态玻璃的折射 / 色散更明显
+        assertEquals(listOf(Color(0xFFC9DCFF), Color(0xFFE8CEFF), Color(0xFFC4EBFF)), GlassTokens.Light.gradient)
+        assertEquals(listOf(Color(0xFF5CA8FF), Color(0xFFB185FF), Color(0xFFFFA3CE)), GlassTokens.Light.aurora)
+        assertEquals(listOf(Color(0xFF141A2D), Color(0xFF241C3C), Color(0xFF132733)), GlassTokens.Dark.gradient)
     }
 
     @Test

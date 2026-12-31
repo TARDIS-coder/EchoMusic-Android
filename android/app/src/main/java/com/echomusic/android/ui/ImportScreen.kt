@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +36,7 @@ import com.echomusic.android.data.Session
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.LocalPageTopInset
 import androidx.compose.foundation.layout.PaddingValues
 
 /** 外部歌单导入页：解析链接 → 酷狗曲库匹配 → 保存为本地歌单。 */
@@ -90,7 +91,8 @@ fun ImportScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp)
+                    .padding(top = LocalPageTopInset.current),
             ) {
                 Text(
                     text = "粘贴网易云音乐 / QQ音乐 / 酷狗音乐的歌单分享链接或歌单 ID。" +

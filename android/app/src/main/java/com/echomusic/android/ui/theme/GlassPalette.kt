@@ -1,6 +1,7 @@
 package com.echomusic.android.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import kotlin.math.abs
 
 /** 由主题色派生的背景色板：三段线性渐变 + 三个柔光斑颜色。 */
@@ -62,13 +63,52 @@ internal fun paletteForSeed(seed: Color, dark: Boolean): GlassPalette {
     val hues = listOf(base.h - 26f, base.h + 14f, base.h + 58f)
     return if (dark) {
         GlassPalette(
-            gradient = hues.map { hsl(it, (base.s * 0.55f).coerceAtMost(0.40f), 0.125f) },
-            aurora = hues.map { hsl(it, (base.s * 0.65f).coerceAtMost(0.60f), 0.42f) },
+            gradient = hues.map { hsl(it, (base.s * 0.72f).coerceAtMost(0.46f), 0.118f) },
+            aurora = hues.map { hsl(it, (base.s * 0.78f).coerceAtMost(0.68f), 0.43f) },
         )
     } else {
         GlassPalette(
-            gradient = hues.map { hsl(it, (base.s * 0.72f).coerceAtMost(0.55f), 0.935f) },
-            aurora = hues.map { hsl(it, (base.s * 0.85f).coerceAtMost(0.78f), 0.76f) },
+            gradient = hues.map { hsl(it, (base.s * 0.82f).coerceAtMost(0.68f), 0.925f) },
+            aurora = hues.map { hsl(it, (base.s * 0.96f).coerceAtMost(0.92f), 0.73f) },
+        )
+    }
+}
+
+/**
+ * 纯色主题的背景色板：只使用种子色的同一个色相，不再做多色相偏移。
+ * 纯白 / 纯黑这类无色相种子走轻微偏冷的灰白（深色下为灰黑暗调），
+ * 让「纯色主题」也有层次，同时把颜色表现留给玻璃 tint / 高光 / 交互。
+ */
+internal fun paletteForSolid(seed: Color, dark: Boolean): GlassPalette {
+    val base = rgbToHsl(seed)
+    val neutral = base.s < 0.06f || seed.luminance() < 0.02f
+    val hue = if (neutral) 220f else base.h
+    val sat = if (neutral) 0.10f else base.s.coerceIn(0f, 1f)
+    return if (dark) {
+        GlassPalette(
+            gradient = listOf(
+                hsl(hue, sat * 0.18f, 0.075f),
+                hsl(hue, sat * 0.28f, 0.110f),
+                hsl(hue, sat * 0.22f, 0.135f),
+            ),
+            aurora = listOf(
+                hsl(hue, sat * 0.40f, 0.30f),
+                hsl(hue, sat * 0.50f, 0.40f),
+                hsl(hue, sat * 0.32f, 0.26f),
+            ),
+        )
+    } else {
+        GlassPalette(
+            gradient = listOf(
+                hsl(hue, sat * 0.12f, 0.985f),
+                hsl(hue, sat * 0.20f, 0.945f),
+                hsl(hue, sat * 0.14f, 0.965f),
+            ),
+            aurora = listOf(
+                hsl(hue, sat * 0.58f, 0.84f),
+                hsl(hue, sat * 0.72f, 0.76f),
+                hsl(hue, sat * 0.45f, 0.88f),
+            ),
         )
     }
 }

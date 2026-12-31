@@ -39,6 +39,7 @@ import com.echomusic.android.data.LegacyInstallState
 import com.echomusic.android.data.LegacyInstaller
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.LocalGlassColors
@@ -65,7 +66,7 @@ fun TimelineScreen(playback: PlaybackController, onBack: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(top = 6.dp, bottom = 28.dp),
+                .padding(top = 6.dp + LocalPageTopInset.current, bottom = 28.dp),
         ) {
             Text(
                 text = "从 1.0.0 到 ${BuildConfig.VERSION_NAME} 的历代版本。圆点亮起的版本在 GitHub 上发过 Release，" +

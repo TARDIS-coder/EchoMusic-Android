@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,6 +40,7 @@ import com.echomusic.android.ui.components.SongRow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.LocalPageTopInset
 
 private const val CLOUD_PAGE_SIZE = 30
 private const val CLOUD_SOURCE = "cloud"
@@ -129,7 +130,10 @@ fun CloudScreen(playback: PlaybackController, onBack: () -> Unit) {
                 else -> LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 28.dp),
+                    contentPadding = PaddingValues(
+                        top = LocalPageTopInset.current + 4.dp,
+                        bottom = 28.dp,
+                    ),
                 ) {
                     itemsIndexed(songs, key = { i, s -> "$i-${s.id}" }) { i, song ->
                         SongRow(

@@ -11,10 +11,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.echomusic.android.data.ThemeColor
+import com.echomusic.android.data.ThemeColorGroup
 
 /** 各主题色的种子色。FROST（极光）= 主界面磨砂玻璃风格的默认配色。 */
 val ThemeColor.seed: Color
@@ -27,6 +29,16 @@ val ThemeColor.seed: Color
         ThemeColor.INDIGO -> Color(0xFF3F5F9E)
         ThemeColor.VIOLET -> Color(0xFF7A4E9E)
         ThemeColor.SLATE -> Color(0xFF5A6472)
+        ThemeColor.PURE_WHITE -> Color(0xFFFFFFFF)
+        ThemeColor.PURE_BLACK -> Color(0xFF000000)
+        ThemeColor.PURE_RED -> Color(0xFFFF3B30)
+        ThemeColor.PURE_ORANGE -> Color(0xFFFF9F0A)
+        ThemeColor.PURE_YELLOW -> Color(0xFFFFD60A)
+        ThemeColor.PURE_GREEN -> Color(0xFF30D158)
+        ThemeColor.PURE_CYAN -> Color(0xFF00C7BE)
+        ThemeColor.PURE_BLUE -> Color(0xFF0A84FF)
+        ThemeColor.PURE_PURPLE -> Color(0xFFBF5AF2)
+        ThemeColor.PURE_PINK -> Color(0xFFFF2D92)
     }
 
 /** 玻璃背景色板的种子：极光用设计稿固定色板（null），其它主题色按种子色派生。 */
@@ -39,6 +51,22 @@ private val DarkInk = Color(0xFFEEF1FA)
 private val DarkInkSecondary = Color(0xFFB7BED2)
 
 private fun mix(seed: Color, base: Color, t: Float): Color = lerp(seed, base, t)
+
+/**
+ * 纯色主题的强调色说明：纯白 / 纯黄等极亮颜色在浅色页面上会看不清，
+ * 纯黑在深色页面上同理。这里只为 Material 的 primary 做可读性校正；
+ * 背景 / 液态玻璃仍然使用原始纯色种子（纯白就是纯白玻璃）。
+ */
+private fun ThemeColor.readableSolidSeed(dark: Boolean): Color {
+    if (group != ThemeColorGroup.SOLID) return seed
+    val lum = seed.luminance()
+    return when {
+        !dark && lum > 0.65f -> mix(seed, Ink, 0.78f)
+        !dark && lum > 0.38f -> mix(seed, Ink, 0.45f)
+        dark && lum < 0.12f -> mix(seed, Color.White, 0.58f)
+        else -> seed
+    }
+}
 
 /**
  * 按种子色派生浅色配色。
@@ -117,7 +145,7 @@ fun darkSchemeFor(seed: Color): ColorScheme = darkColorScheme(
 )
 
 fun schemeFor(color: ThemeColor, dark: Boolean): ColorScheme =
-    if (dark) darkSchemeFor(color.seed) else lightSchemeFor(color.seed)
+    if (dark) darkSchemeFor(color.readableSolidSeed(true)) else lightSchemeFor(color.readableSolidSeed(false))
 
 private val EchoTypography = Typography(
     headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
@@ -136,14 +164,21 @@ private val EchoTypography = Typography(
 @Composable
 fun EchoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    color: ThemeColor = ThemeColor.FROST,
+    color: ThemeColor = ThemeColor.PURE_WHITE,
     winter: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // 玻璃令牌跟随明暗与主题色：极光用设计稿色板，其它配色由种子色派生出渐变与柔光斑。
     // 冬日主题是一套独立的冰雪配色，忽略主题色（color）与深色模式。
     val glass = remember(color, darkTheme, winter) {
-        if (winter) WinterTheme.glass() else GlassTokens.forTheme(color.glassSeed, darkTheme)
+        if (winter) {
+            WinterTheme.glass()
+        } else {
+            when (color.group) {
+                ThemeColorGroup.GRADIENT -> GlassTokens.forTheme(color.glassSeed, darkTheme)
+                ThemeColorGroup.SOLID -> GlassTokens.forSolid(color.seed, darkTheme)
+            }
+        }
     }
     val scheme = remember(color, darkTheme, winter) {
         if (winter) WinterTheme.scheme() else schemeFor(color, darkTheme)

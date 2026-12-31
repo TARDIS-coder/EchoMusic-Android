@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
@@ -40,6 +41,9 @@ import com.echomusic.android.data.PlaylistSource
 import com.echomusic.android.data.RankBoard
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.ErrorBox
+import com.echomusic.android.ui.components.GlassSceneScaffold
+import com.echomusic.android.ui.components.LocalBottomContentInset
+import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.PageTopBar
 
@@ -62,31 +66,40 @@ fun RankListScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .then(if (showBack) Modifier.statusBarsPadding() else Modifier),
     ) {
-        PageTopBar(
-            title = "排行榜",
-            onBack = if (showBack) onBack else null,
-            backIcon = Icons.Rounded.ChevronLeft,
-        )
-
-        when (val s = state) {
-            AsyncState.Loading -> LoadingBox("正在获取榜单…")
-            is AsyncState.Failed -> ErrorBox(s.message) { attempt++ }
-            is AsyncState.Ready -> {
-                if (s.data.isEmpty()) {
-                    LoadingBox("暂无榜单")
-                } else {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        LazyVerticalGrid(
+        // 榜单卡片铺到顶栏下面，顶栏玻璃直接采样封面列表
+        GlassSceneScaffold(
+            overlay = {
+                PageTopBar(
+                    title = "排行榜",
+                    onBack = if (showBack) onBack else null,
+                    backIcon = Icons.Rounded.ChevronLeft,
+                )
+            },
+            content = {
+                when (val s = state) {
+                    AsyncState.Loading -> LoadingBox("正在获取榜单…")
+                    is AsyncState.Failed -> ErrorBox(s.message) { attempt++ }
+                    is AsyncState.Ready -> {
+                        if (s.data.isEmpty()) {
+                            LoadingBox("暂无榜单")
+                        } else {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                                LazyVerticalGrid(
                             columns = GridCells.Fixed(3),
                             modifier = Modifier
                                 .widthIn(max = 640.dp)
                                 .fillMaxSize(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = LocalPageTopInset.current + 6.dp,
+                                bottom = 28.dp + LocalBottomContentInset.current,
+                            ),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
@@ -121,10 +134,12 @@ fun RankListScreen(
                                     }
                                 }
                             }
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
+            },
+        )
     }
 }

@@ -67,19 +67,42 @@ enum class NavBarStyle(val label: String, val desc: String) {
     }
 }
 
-enum class ThemeColor(val label: String) {
-    /** 默认：主界面磨砂玻璃的原生「极光」配色（粉蓝紫渐变），也是全局默认风格。 */
-    FROST("极光"),
-    AMBER("暖橙"),
-    CRIMSON("赤霞"),
-    PEACH("蜜桃"),
-    FOREST("森绿"),
-    INDIGO("靛青"),
-    VIOLET("紫罗兰"),
-    SLATE("石墨");
+/** 主题色分组：现有的多色渐变主题，与新增的单一纯色主题分开设置。 */
+enum class ThemeColorGroup(val label: String) {
+    GRADIENT("渐变主题色"),
+    SOLID("纯色主题色"),
+}
+
+enum class ThemeColor(val label: String, val group: ThemeColorGroup) {
+    // ---------- 现有渐变主题色（多色相渐变 + 彩色柔光） ----------
+    /** 主界面磨砂玻璃的原生「极光」配色（粉蓝紫渐变）。 */
+    FROST("极光", ThemeColorGroup.GRADIENT),
+    AMBER("暖橙", ThemeColorGroup.GRADIENT),
+    CRIMSON("赤霞", ThemeColorGroup.GRADIENT),
+    PEACH("蜜桃", ThemeColorGroup.GRADIENT),
+    FOREST("森绿", ThemeColorGroup.GRADIENT),
+    INDIGO("靛青", ThemeColorGroup.GRADIENT),
+    VIOLET("紫罗兰", ThemeColorGroup.GRADIENT),
+    SLATE("石墨", ThemeColorGroup.GRADIENT),
+
+    // ---------- 纯色主题色（单一纯色；默认纯白） ----------
+    PURE_WHITE("纯白", ThemeColorGroup.SOLID),
+    PURE_BLACK("纯黑", ThemeColorGroup.SOLID),
+    PURE_RED("纯红", ThemeColorGroup.SOLID),
+    PURE_ORANGE("纯橙", ThemeColorGroup.SOLID),
+    PURE_YELLOW("纯黄", ThemeColorGroup.SOLID),
+    PURE_GREEN("纯绿", ThemeColorGroup.SOLID),
+    PURE_CYAN("纯青", ThemeColorGroup.SOLID),
+    PURE_BLUE("纯蓝", ThemeColorGroup.SOLID),
+    PURE_PURPLE("纯紫", ThemeColorGroup.SOLID),
+    PURE_PINK("纯粉", ThemeColorGroup.SOLID);
 
     companion object {
-        fun fromName(name: String?): ThemeColor = entries.firstOrNull { it.name == name } ?: FROST
+        /** 新安装 / 无历史记录时默认纯白；已保存的旧主题色（如 FROST）继续有效。 */
+        fun fromName(name: String?): ThemeColor = entries.firstOrNull { it.name == name } ?: PURE_WHITE
+
+        val gradientColors: List<ThemeColor> get() = entries.filter { it.group == ThemeColorGroup.GRADIENT }
+        val solidColors: List<ThemeColor> get() = entries.filter { it.group == ThemeColorGroup.SOLID }
     }
 }
 
@@ -100,7 +123,7 @@ object Session {
     private val _themeMode = MutableStateFlow(ThemeMode.SYSTEM)
     val themeModeFlow: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
-    private val _themeColor = MutableStateFlow(ThemeColor.FROST)
+    private val _themeColor = MutableStateFlow(ThemeColor.PURE_WHITE)
     val themeColorFlow: StateFlow<ThemeColor> = _themeColor.asStateFlow()
 
     private val _appStyle = MutableStateFlow(AppStyle.GLASS)

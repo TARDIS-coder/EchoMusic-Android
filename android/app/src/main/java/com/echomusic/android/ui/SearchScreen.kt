@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +65,9 @@ import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.EmptyBox
 import com.echomusic.android.ui.components.ErrorBox
+import com.echomusic.android.ui.components.GlassSceneScaffold
+import com.echomusic.android.ui.components.LocalBottomContentInset
+import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.PillText
 import com.echomusic.android.ui.components.SectionHeader
@@ -188,114 +191,123 @@ fun SearchScreen(
         keyboard?.hide()
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text("搜索", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
-        Spacer(Modifier.height(12.dp))
+    // 标题 / 搜索框 / 类型分段悬浮在结果列表上方；结果列表从玻璃下面滚过并被实时采样
+    GlassSceneScaffold(
+        overlay = {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Text("搜索", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .glassBackground(RoundedCornerShape(50), strong = true, elevation = 8.dp)
-                .padding(start = 14.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Rounded.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-            BasicTextField(
-                value = query,
-                onValueChange = { v ->
-                    query = v
-                    if (v != submitted) submitted = ""
-                },
-                modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { submit(query) }),
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) {
-                            Text(
-                                "搜索音乐、歌手、专辑、歌单",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            )
-                        }
-                        inner()
-                    }
-                },
-            )
-            if (query.isNotEmpty()) {
-                IconButton(
-                    onClick = {
-                        query = ""
-                        submitted = ""
-                    },
-                    modifier = Modifier.size(36.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassBackground(RoundedCornerShape(50), light = true, elevation = 8.dp)
+                        .padding(start = 14.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = "清空",
+                        Icons.Rounded.Search,
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { v ->
+                            query = v
+                            if (v != submitted) submitted = ""
+                        },
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { submit(query) }),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (query.isEmpty()) {
+                                    Text(
+                                        "搜索音乐、歌手、专辑、歌单",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    )
+                                }
+                                inner()
+                            }
+                        },
+                    )
+                    if (query.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                query = ""
+                                submitted = ""
+                            },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "清空",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    if (query.isNotBlank()) {
+                        TextButton(onClick = { submit(query) }) { Text("搜索") }
+                    } else {
+                        Spacer(Modifier.width(8.dp))
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+
+                if (submitted.isNotBlank()) {
+                    // 搜索类型切换
+                    GlassSegmentedTabs(
+                        labels = SearchType.entries.map { it.label },
+                        selected = SearchType.entries.indexOf(type),
+                        onSelect = { type = SearchType.entries[it] },
+                    )
+                    Spacer(Modifier.height(8.dp))
                 }
             }
-            if (query.isNotBlank()) {
-                TextButton(onClick = { submit(query) }) { Text("搜索") }
-            } else {
-                Spacer(Modifier.width(8.dp))
+        },
+        content = {
+            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                if (submitted.isBlank()) {
+                    SearchDiscover(
+                        query = query,
+                        history = history,
+                        hot = hot,
+                        suggestions = suggestions,
+                        onPick = { submit(it) },
+                        onClearHistory = {
+                            Session.clearSearchHistory()
+                            history = emptyList()
+                        },
+                    )
+                } else {
+                    when {
+                        loading -> LoadingBox("正在搜索…")
+                        error != null -> ErrorBox(error.orEmpty()) { attempt++ }
+                        else -> when (type) {
+                            SearchType.SONG -> SongsResult(
+                                songs = songs,
+                                playback = playback,
+                                favorites = favorites,
+                                currentId = playerState.current?.id,
+                                hasMore = hasMore,
+                                loadingMore = loadingMore,
+                                onLoadMore = loadMore,
+                            )
+                            SearchType.ARTIST -> ArtistResults(artists, onOpenArtist)
+                            SearchType.ALBUM -> AlbumResults(albums, onOpenAlbum)
+                            SearchType.PLAYLIST -> PlaylistResults(playlists, onOpenPlaylist)
+                        }
+                    }
+                }
             }
-        }
-        Spacer(Modifier.height(10.dp))
-
-        if (submitted.isBlank()) {
-            SearchDiscover(
-                query = query,
-                history = history,
-                hot = hot,
-                suggestions = suggestions,
-                onPick = { submit(it) },
-                onClearHistory = {
-                    Session.clearSearchHistory()
-                    history = emptyList()
-                },
-            )
-            return@Column
-        }
-
-        // 搜索类型切换
-        GlassSegmentedTabs(
-            labels = SearchType.entries.map { it.label },
-            selected = SearchType.entries.indexOf(type),
-            onSelect = { type = SearchType.entries[it] },
-        )
-        Spacer(Modifier.height(8.dp))
-
-        when {
-            loading -> LoadingBox("正在搜索…")
-            error != null -> ErrorBox(error.orEmpty()) { attempt++ }
-            else -> when (type) {
-                SearchType.SONG -> SongsResult(
-                    songs = songs,
-                    playback = playback,
-                    favorites = favorites,
-                    currentId = playerState.current?.id,
-                    hasMore = hasMore,
-                    loadingMore = loadingMore,
-                    onLoadMore = loadMore,
-                )
-                SearchType.ARTIST -> ArtistResults(artists, onOpenArtist)
-                SearchType.ALBUM -> AlbumResults(albums, onOpenAlbum)
-                SearchType.PLAYLIST -> PlaylistResults(playlists, onOpenPlaylist)
-            }
-        }
-    }
+        },
+    )
 }
 
 private const val PAGE_SIZE = 30
@@ -314,7 +326,7 @@ private fun SongsResult(
         EmptyBox("没有找到相关歌曲，换个关键词或切换到其他类型试试")
         return
     }
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalPageTopInset.current, bottom = 24.dp + LocalBottomContentInset.current)) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -367,7 +379,7 @@ private fun ArtistResults(artists: List<ArtistInfo>, onOpenArtist: (ArtistInfo) 
         EmptyBox("没有找到相关歌手")
         return
     }
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalPageTopInset.current, bottom = 24.dp + LocalBottomContentInset.current)) {
         items(artists, key = { "artist-${it.authorId}" }) { a ->
             Row(
                 modifier = Modifier
@@ -411,7 +423,7 @@ private fun AlbumResults(albums: List<AlbumInfo>, onOpenAlbum: (AlbumInfo) -> Un
         EmptyBox("没有找到相关专辑")
         return
     }
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalPageTopInset.current, bottom = 24.dp + LocalBottomContentInset.current)) {
         items(albums, key = { "album-${it.albumId}" }) { a ->
             Row(
                 modifier = Modifier
@@ -457,7 +469,7 @@ private fun PlaylistResults(playlists: List<Playlist>, onOpenPlaylist: (Playlist
         EmptyBox("没有找到相关歌单")
         return
     }
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalPageTopInset.current, bottom = 24.dp + LocalBottomContentInset.current)) {
         items(playlists, key = { "pl-${it.id}" }) { p ->
             Row(
                 modifier = Modifier
@@ -519,7 +531,7 @@ private fun SearchDiscover(
     onClearHistory: () -> Unit,
 ) {
     if (query.isNotBlank() && suggestions.isNotEmpty()) {
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalPageTopInset.current, bottom = 24.dp + LocalBottomContentInset.current)) {
             items(suggestions) { s ->
                 Row(
                     modifier = Modifier
@@ -545,7 +557,7 @@ private fun SearchDiscover(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(top = LocalPageTopInset.current, bottom = 24.dp + LocalBottomContentInset.current),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (history.isNotEmpty()) {

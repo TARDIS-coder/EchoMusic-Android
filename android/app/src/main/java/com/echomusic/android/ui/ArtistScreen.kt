@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -61,6 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.GlassSegmentedTabs
 
 /** 歌手页：档案头部 + 热门歌曲 / 专辑 / 简介。 */
@@ -178,7 +179,10 @@ fun ArtistScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 28.dp),
+                contentPadding = PaddingValues(
+                    top = LocalPageTopInset.current + 4.dp,
+                    bottom = 28.dp,
+                ),
             ) {
                 item {
                     Column(modifier = Modifier.padding(horizontal = 16.dp)) {

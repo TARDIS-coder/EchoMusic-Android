@@ -55,6 +55,8 @@ import com.echomusic.android.data.Session
 import com.echomusic.android.data.SessionInfo
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.GlassSceneScaffold
+import com.echomusic.android.ui.components.LocalBottomContentInset
 import com.echomusic.android.ui.components.PlayTriangle
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.liquidClickable
@@ -91,12 +93,27 @@ fun MineScreen(
     val buckets = remember(listenVersion) { Session.todayBuckets() }
     val todaySeconds = buckets.sum()
 
+    GlassSceneScaffold(
+        overlay = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+            ) {
+                MineTopBar(onOpenSettings)
+            }
+        },
+        content = { topInset ->
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = topInset + 14.dp,
+            bottom = 28.dp + LocalBottomContentInset.current,
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { MineTopBar(onOpenSettings) }
         item {
             ProfileCard(
                 session = session,
@@ -165,6 +182,8 @@ fun MineScreen(
             )
         }
     }
+        },
+    )
 }
 
 // ==================== 顶栏 ====================

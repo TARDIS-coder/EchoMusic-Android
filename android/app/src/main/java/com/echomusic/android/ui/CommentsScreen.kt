@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -66,6 +66,7 @@ import com.echomusic.android.ui.components.LoadingBox
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.theme.glassBackground
 
 /** 某条评论展开后的楼中楼状态。 */
@@ -232,7 +233,6 @@ fun CommentsScreen(song: Song, onBack: () -> Unit) {
         onBack = onBack,
         modifier = Modifier.imePadding(),
     ) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
             when {
                 loading -> LoadingBox("正在加载评论…", modifier = Modifier.weight(1f))
                 error != null && comments.isEmpty() -> ErrorBox(
@@ -243,7 +243,10 @@ fun CommentsScreen(song: Song, onBack: () -> Unit) {
                 else -> LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = 16.dp),
+                    contentPadding = PaddingValues(
+                        top = LocalPageTopInset.current + 4.dp,
+                        bottom = 16.dp,
+                    ),
                 ) {
                     items(comments, key = { it.id }) { comment ->
                         val state = replies[comment.id]

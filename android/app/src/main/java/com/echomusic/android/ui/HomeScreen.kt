@@ -68,6 +68,8 @@ import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.DashLine
 import com.echomusic.android.ui.components.ErrorBox
+import com.echomusic.android.ui.components.GlassSceneScaffold
+import com.echomusic.android.ui.components.LocalBottomContentInset
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.PlayTriangle
 import com.echomusic.android.ui.components.Waveform
@@ -147,17 +149,30 @@ private fun HomeContent(
         "Hi，${session.nickname}，${Format.greeting()}！"
     }
 
+    GlassSceneScaffold(
+        overlay = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 14.dp),
+            ) {
+                BrandHeader(
+                    onOpenSearch = onOpenSearch,
+                    onMic = { showRecognize = true },
+                )
+            }
+        },
+        content = { topInset ->
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = topInset + 22.dp,
+            bottom = 24.dp + LocalBottomContentInset.current,
+        ),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-        item {
-            BrandHeader(
-                onOpenSearch = onOpenSearch,
-                onMic = { showRecognize = true },
-            )
-        }
         item {
             DailySection(
                 daily = daily,
@@ -217,6 +232,8 @@ private fun HomeContent(
             }
         }
     }
+        },
+    )
 
     if (showRecognize) {
         RecognizeDialog(
@@ -250,7 +267,7 @@ private fun BrandHeader(onOpenSearch: () -> Unit, onMic: () -> Unit) {
             modifier = Modifier
                 .widthIn(max = 152.dp)
                 .height(34.dp)
-                .glassBackground(RoundedCornerShape(10.dp), elevation = 8.dp)
+                .glassBackground(RoundedCornerShape(10.dp), light = true, elevation = 8.dp)
                 .liquidClickable(RoundedCornerShape(10.dp), onClick = onOpenSearch)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

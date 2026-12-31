@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,9 +37,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -58,9 +62,11 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -77,6 +83,9 @@ import com.echomusic.android.ui.theme.LocalLiquidGlassTheme
 import com.echomusic.android.ui.theme.LocalWinter
 import com.echomusic.android.ui.theme.glassBackground
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
@@ -92,6 +101,74 @@ import kotlinx.coroutines.launch
 
 /** 详情类页面的最大内容宽度（大屏居中，与主界面一致）。 */
 val PAGE_MAX_WIDTH: Dp = 640.dp
+
+/**
+ * 悬浮顶栏 / 搜索栏的内容让位高度：页面内容在顶部留出这段空间（列表通过 contentPadding 让位，
+ * 滚动时内容仍会从悬浮栏下面经过并被玻璃实时采样，而不是被一块不透明栏挡在下面）。
+ */
+val LocalPageTopInset = compositionLocalOf { 0.dp }
+
+/**
+ * 页面内容超出底部悬浮栏（迷你播放器 + 底栏）的高度；滚动列表在末尾追加这段底部内边距，
+ * 让最后一项可以滚到玻璃栏上方，而滚动过程中内容会从玻璃栏下面经过。
+ */
+val LocalBottomContentInset = compositionLocalOf { 0.dp }
+
+/**
+ * 悬浮栏（顶栏 / 搜索区）的触摸拦截：子控件先收到 Main pass 并正常点击，
+ * 随后这里消费掉未被处理的事件，避免点中玻璃空白处时穿透到下面滚动内容里的列表项。
+ */
+fun Modifier.consumeOverlayTouches(): Modifier = this.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Main)
+            event.changes.forEach { it.consume() }
+        }
+    }
+}
+
+/**
+ * 悬浮层 + 内容采样壳：内容先录进独立的 [LayerBackdrop]，上层 [overlay]（顶栏 / 搜索栏）再通过
+ * `CombinedBackdrop(全局背景, 内容层)` 绘制玻璃，因此玻璃里出现的是实际页面内容 + 背景。
+ *
+ * [content] 收到实测的悬浮层高度，用于给列表顶部让位；不要让内容在让位区之外静止，否则玻璃下
+ * 只会采样到透明背景。
+ */
+@Composable
+fun GlassSceneScaffold(
+    modifier: Modifier = Modifier,
+    overlay: @Composable BoxScope.() -> Unit,
+    content: @Composable (topInset: Dp) -> Unit,
+) {
+    val ambient = LocalBackdrop.current
+    val scene = rememberLayerBackdrop()
+    val combined = if (ambient != null) rememberCombinedBackdrop(ambient, scene) else null
+    var overlayHeightPx by remember { mutableIntStateOf(0) }
+    val overlayHeight = with(LocalDensity.current) { overlayHeightPx.toDp() }
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(scene),
+        ) {
+            CompositionLocalProvider(LocalPageTopInset provides overlayHeight) {
+                content(overlayHeight)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .onSizeChanged { overlayHeightPx = it.height }
+                .consumeOverlayTouches(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            CompositionLocalProvider(LocalBackdrop provides (combined ?: ambient)) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter, content = overlay)
+            }
+        }
+    }
+}
 
 /**
  * 统一页面顶栏（2.2.0 液态玻璃版）：一条 54dp 高的悬浮玻璃胶囊，内含圆形返回按钮、
@@ -112,7 +189,7 @@ fun PageTopBar(
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 6.dp)
             .height(54.dp)
-            .glassBackground(RoundedCornerShape(27.dp), elevation = 10.dp)
+            .glassBackground(RoundedCornerShape(27.dp), light = true, elevation = 10.dp)
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -164,8 +241,12 @@ fun PageTopBar(
 }
 
 /**
- * 详情页统一外壳：居中 + 最大宽度 + 状态栏留白 + 顶栏，下面直接放内容。
- * 页面背景来自 AppRoot 统一铺的渐变（不在这里重复铺背景）。
+ * 详情页统一外壳：居中 + 最大宽度 + 状态栏留白。
+ *
+ * 2.2.0 起顶栏不再是内容上方的一块独立行，而是悬浮在内容之上的玻璃胶囊：
+ * 内容铺满整页并用 [GlassSceneScaffold] 录进采样层，滚动时列表 / 封面会从顶栏下面经过，
+ * 顶栏玻璃实时采样这些内容；[LocalPageTopInset] 是给滚动容器顶部让位的实测高度。
+ * 页面背景仍来自 AppRoot 统一铺的渐变（这里不重复铺背景）。
  */
 @Composable
 fun GlassPage(
@@ -180,25 +261,32 @@ fun GlassPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(modifier)
+            .statusBarsPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            modifier = modifier
+        GlassSceneScaffold(
+            modifier = Modifier
                 .widthIn(max = maxWidth)
-                .fillMaxSize()
-                .statusBarsPadding(),
-        ) {
-            PageTopBar(
-                title = title,
-                onBack = onBack,
-                subtitle = subtitle,
-                backIcon = backIcon,
-                backDescription = backDescription,
-                trailing = trailing,
-            )
-            content()
-        }
+                .fillMaxSize(),
+            overlay = {
+                PageTopBar(
+                    title = title,
+                    onBack = onBack,
+                    subtitle = subtitle,
+                    backIcon = backIcon,
+                    backDescription = backDescription,
+                    trailing = trailing,
+                )
+            },
+            content = {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    content()
+                }
+            },
+        )
     }
 }
 
@@ -272,7 +360,7 @@ fun GlassSegmentedTabs(
                 val w = coords.size.width.toFloat()
                 if (w > 0f) barWidthPx = w
             }
-            .glassBackground(shape, elevation = elevation),
+            .glassBackground(shape, light = true, elevation = elevation),
     ) {
         Box(modifier = Modifier.fillMaxSize().padding(TAB_PAD)) {
             // 1) 选中胶囊：跟随 value；按压缩放 + 速度驱动的液体拉伸 / 压扁

@@ -1,0 +1,66 @@
+package com.echomusic.android.ui.theme
+
+import androidx.compose.ui.graphics.luminance
+import com.echomusic.android.data.ThemeColor
+import com.echomusic.android.data.ThemeColorGroup
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ThemeColorTest {
+    @Test
+    fun newInstallDefaultsToPureWhite() {
+        assertEquals(ThemeColor.PURE_WHITE, ThemeColor.fromName(null))
+        assertEquals(ThemeColor.PURE_WHITE, ThemeColor.fromName("NOT_A_THEME"))
+        // 已保存的老主题色继续被识别，不强制迁移
+        assertEquals(ThemeColor.FROST, ThemeColor.fromName("FROST"))
+        assertEquals(ThemeColor.SLATE, ThemeColor.fromName("SLATE"))
+    }
+
+    @Test
+    fun gradientAndSolidOptionsAreDisjointAndCoverEveryEntry() {
+        assertEquals(8, ThemeColor.gradientColors.size)
+        assertEquals(10, ThemeColor.solidColors.size)
+        assertTrue(ThemeColor.gradientColors.all { it.group == ThemeColorGroup.GRADIENT })
+        assertTrue(ThemeColor.solidColors.all { it.group == ThemeColorGroup.SOLID })
+        assertTrue(ThemeColor.gradientColors.intersect(ThemeColor.solidColors.toSet()).isEmpty())
+        assertEquals(ThemeColor.entries.size, ThemeColor.gradientColors.size + ThemeColor.solidColors.size)
+        assertEquals(ThemeColor.entries.size, ThemeColor.entries.map { it.seed }.toSet().size)
+    }
+
+    @Test
+    fun pureColorBackgroundUsesSingleHue() {
+        val red = paletteForSolid(ThemeColor.PURE_RED.seed, dark = false)
+        for (c in red.gradient + red.aurora) {
+            val hsl = rgbToHsl(c)
+            assertTrue("纯红背景应保持红色相: ${hsl.h}", hsl.h < 6f || hsl.h > 354f)
+        }
+        // 纯白 / 纯黑走中性的冷白 — 深色下为灰黑暗调，而不是多色相渐变
+        val white = paletteForSolid(ThemeColor.PURE_WHITE.seed, dark = false)
+        assertTrue(white.gradient.all { minOf(it.red, it.green, it.blue) > 0.85f })
+        val whiteDark = paletteForSolid(ThemeColor.PURE_WHITE.seed, dark = true)
+        assertTrue(whiteDark.gradient.all { maxOf(it.red, it.green, it.blue) < 0.25f })
+        assertNotEquals(white.gradient, whiteDark.gradient)
+    }
+
+    @Test
+    fun solidGlassTokensOnlyReplaceBackdrop() {
+        val white = GlassTokens.forSolid(ThemeColor.PURE_WHITE.seed, dark = false)
+        val base = GlassTokens.Light
+        assertEquals(base.glassBg, white.glassBg)
+        assertEquals(base.glassBgStrong, white.glassBgStrong)
+        assertEquals(base.glassBorder, white.glassBorder)
+        assertEquals(base.ink, white.ink)
+        assertNotEquals(base.gradient, white.gradient)
+        assertNotEquals(base.aurora, white.aurora)
+    }
+
+    @Test
+    fun pureWhiteAccentIsAdjustedForReadabilityInLightMode() {
+        val light = schemeFor(ThemeColor.PURE_WHITE, dark = false)
+        assertTrue("纯白主题在浅色表面上不能直接用纯白作为图标/文字强调色", light.primary.luminance() < 0.5f)
+        val dark = schemeFor(ThemeColor.PURE_WHITE, dark = true)
+        assertTrue("纯白主题在深色模式下应有明亮的强调色", dark.primary.luminance() > 0.5f)
+    }
+}

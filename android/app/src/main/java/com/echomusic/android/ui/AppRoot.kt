@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,10 +48,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,6 +68,7 @@ import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.MiniPlayer
+import com.echomusic.android.ui.components.LocalBottomContentInset
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.GlassBackdrop
 import com.echomusic.android.ui.theme.GlassTokens
@@ -74,6 +77,7 @@ import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.LocalGlassStyle
 import com.echomusic.android.ui.theme.glass
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.echomusic.android.ui.components.LiquidNavBar
 import com.echomusic.android.ui.components.Snowfall
@@ -341,42 +345,24 @@ private fun MainScaffold(
     val liquidNavBar = navBarStyle == NavBarStyle.LIQUID &&
         backdrop != null &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    // 底部悬浮栏采样源 = 全局渐变背景 + 当前 tab 的页面内容。
+    // 页面内容铺到屏幕底部，滚动时会从迷你播放器 / 底栏下面经过，玻璃里透出的就是列表与封面。
+    val pageScene = rememberLayerBackdrop()
+    val bottomBackdrop = if (backdrop != null) rememberCombinedBackdrop(backdrop!!, pageScene) else null
+    var bottomChromePx by remember { mutableIntStateOf(0) }
+    val bottomInset = with(LocalDensity.current) { bottomChromePx.toDp() } + 8.dp
 
     Box(modifier = Modifier.fillMaxSize()) {
         // 渐变背景由 AppRoot 统一绘制（见上），这里不再重复铺一层
-        Scaffold(
-                containerColor = Color.Transparent,
-                bottomBar = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        // 液态底栏 / 迷你播放器共用一块更紧凑的悬浮底座，大屏上不横跨过宽
-                        Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
-                            if (state.current != null) {
-                                MiniPlayer(playback = playback, onOpen = onOpenPlayer)
-                                Spacer(Modifier.height(8.dp))
-                            }
-                            if (liquidNavBar) {
-                                LiquidNavBar(
-                                    selected = tab,
-                                    onSelect = onTab,
-                                    backdrop = backdrop!!,
-                                )
-                            } else {
-                                GlassNavBar(selected = tab, onSelect = onTab)
-                            }
-                        }
-                    }
-                },
-            ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .layerBackdrop(pageScene),
+        ) {
+            CompositionLocalProvider(LocalBottomContentInset provides bottomInset) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Box(modifier = Modifier.widthIn(max = 640.dp).fillMaxSize()) {
@@ -436,6 +422,37 @@ private fun MainScaffold(
                     }
                 }
             }
+        }
+
+        // 悬浮底座：迷你播放器 + 底栏，独立于录制的页面层，才能通过 CombinedBackdrop 采样页面内容
+        CompositionLocalProvider(LocalBackdrop provides (bottomBackdrop ?: backdrop)) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { bottomChromePx = it.height }
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // 液态底栏 / 迷你播放器共用一块更紧凑的悬浮底座，大屏上不横跨过宽
+                Column(modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
+                    if (state.current != null) {
+                        MiniPlayer(playback = playback, onOpen = onOpenPlayer)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (liquidNavBar) {
+                        LiquidNavBar(
+                            selected = tab,
+                            onSelect = onTab,
+                            backdrop = bottomBackdrop ?: backdrop!!,
+                        )
+                    } else {
+                        GlassNavBar(selected = tab, onSelect = onTab)
+                    }
+                }
+            }
+        }
     }
 }
 

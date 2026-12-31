@@ -95,6 +95,7 @@ import com.echomusic.android.data.ApkInstaller
 import com.echomusic.android.data.MusicRepository
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.WinterMark
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.focusRing
@@ -564,7 +565,8 @@ private fun AvailableView(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scroll)
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 20.dp)
+                    .padding(top = LocalPageTopInset.current),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(10.dp))
@@ -649,7 +651,8 @@ private fun MajorAvailableView(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scroll)
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 18.dp)
+                .padding(top = LocalPageTopInset.current),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(10.dp))
@@ -1638,7 +1641,8 @@ private fun UpToDateView(g: GlassColors, latest: Int, onRecheck: () -> Unit, onE
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scroll)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 20.dp)
+                .padding(top = LocalPageTopInset.current),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(10.dp))

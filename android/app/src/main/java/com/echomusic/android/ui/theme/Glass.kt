@@ -74,8 +74,9 @@ object GlassTokens {
         track = Color(0x476E7896),         // rgba(110,120,150,.28)
         shadow = Color(0x3D222D5A),        // rgba(34,45,90,.10) 的可见化
         highlight = Color(0x8CFFFFFF),
-        gradient = listOf(Color(0xFFD6E4FF), Color(0xFFEADCFF), Color(0xFFD4F1FF)),
-        aurora = listOf(Color(0xFF7EB9FF), Color(0xFFCBA8FF), Color(0xFFFFBADF)),
+        // 2.2.0：极光配色的渐变与柔光略加深、加饱和，给液态玻璃的折射 / 色散留出更明显的明暗与色差
+        gradient = listOf(Color(0xFFC9DCFF), Color(0xFFE8CEFF), Color(0xFFC4EBFF)),
+        aurora = listOf(Color(0xFF5CA8FF), Color(0xFFB185FF), Color(0xFFFFA3CE)),
     )
 
     val Dark = GlassColors(
@@ -89,8 +90,8 @@ object GlassTokens {
         track = Color(0x33FFFFFF),
         shadow = Color(0x66000000),
         highlight = Color(0x22FFFFFF),
-        gradient = listOf(Color(0xFF171B2B), Color(0xFF241F38), Color(0xFF16242F)),
-        aurora = listOf(Color(0xFF3F6FB5), Color(0xFF6B4EA8), Color(0xFFA85B86)),
+        gradient = listOf(Color(0xFF141A2D), Color(0xFF241C3C), Color(0xFF132733)),
+        aurora = listOf(Color(0xFF3F76C9), Color(0xFF7750C2), Color(0xFFC06294)),
     )
 
     fun of(dark: Boolean): GlassColors = if (dark) Dark else Light
@@ -104,6 +105,12 @@ object GlassTokens {
         if (seed == null) return base
         val palette = paletteForSeed(seed, dark)
         return base.copy(gradient = palette.gradient, aurora = palette.aurora)
+    }
+
+    /** 纯色主题：单一色相的干净背景，不混入其它色相。 */
+    fun forSolid(seed: Color, dark: Boolean): GlassColors {
+        val palette = paletteForSolid(seed, dark)
+        return of(dark).copy(gradient = palette.gradient, aurora = palette.aurora)
     }
 }
 

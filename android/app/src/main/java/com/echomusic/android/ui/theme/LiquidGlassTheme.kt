@@ -33,8 +33,8 @@ data class LiquidGlassTheme(
 )
 
 object LiquidGlassThemes {
-    /** 与 ThemeColor.FROST 的种子一致，作为没有 CompositionLocal 时的安全默认值。 */
-    const val DEFAULT_SEED_ARGB: Long = 0xFF6D7DFF
+    /** 与新的默认主题色 ThemeColor.PURE_WHITE 一致，作为没有 CompositionLocal 时的安全默认值。 */
+    const val DEFAULT_SEED_ARGB: Long = 0xFFFFFFFF
 
     val Default: LiquidGlassTheme = from(Color(DEFAULT_SEED_ARGB), dark = false)
 

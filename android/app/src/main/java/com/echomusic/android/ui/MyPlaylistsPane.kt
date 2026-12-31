@@ -54,6 +54,8 @@ import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.GlassSortPill
+import com.echomusic.android.ui.components.LocalBottomContentInset
+import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.SortDialog
 import com.echomusic.android.ui.components.SortOption
 import com.echomusic.android.ui.components.focusRing
@@ -111,7 +113,10 @@ fun MyPlaylistsPane(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(
+            top = LocalPageTopInset.current,
+            bottom = 24.dp + LocalBottomContentInset.current,
+        ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "playlist-actions") {

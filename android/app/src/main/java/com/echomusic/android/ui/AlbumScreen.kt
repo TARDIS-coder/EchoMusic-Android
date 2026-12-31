@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +49,7 @@ import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.SongRow
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.LocalPageTopInset
 import androidx.compose.foundation.shape.CircleShape
 
 /** 专辑页：封面、发行信息、简介与曲目列表。 */
@@ -104,7 +105,10 @@ fun AlbumScreen(
                 error != null && songs.isEmpty() -> ErrorBox(error.orEmpty()) { attempt++ }
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 28.dp),
+                    contentPadding = PaddingValues(
+                        top = LocalPageTopInset.current + 4.dp,
+                        bottom = 28.dp,
+                    ),
                 ) {
                     item {
                         Column(modifier = Modifier.padding(horizontal = 16.dp)) {

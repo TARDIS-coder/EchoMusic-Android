@@ -50,6 +50,9 @@ import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.GlassSegmentedTabs
+import com.echomusic.android.ui.components.GlassSceneScaffold
+import com.echomusic.android.ui.components.LocalBottomContentInset
+import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.PlayTriangle
 import com.echomusic.android.ui.components.Waveform
 import com.echomusic.android.ui.components.GlassSortPill
@@ -90,82 +93,103 @@ fun FavoritesScreen(
     var showSort by remember { mutableStateOf(false) }
     val visible = remember(favorites, query, sort, desc) { applyFavorites(favorites, query, sort, desc) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "收藏",
-                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = g.ink),
-                )
-                Text(
-                    text = when (tab) {
-                        LibraryTab.Favorites -> if (query.isNotBlank()) {
-                            "匹配 ${visible.size} / 共 ${favorites.size} 首"
-                        } else {
-                            "${favorites.size} 首歌曲 · 本地收藏"
-                        }
-                        LibraryTab.Playlists -> "本地歌单与酷狗歌单"
-                    },
-                    style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
-                )
-            }
-            if (tab == LibraryTab.Favorites && visible.isNotEmpty()) {
+    // 标题 / 分段 / 搜索框整块悬浮，下面列表从玻璃底层滚过
+    GlassSceneScaffold(
+        overlay = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 14.dp),
+            ) {
                 Row(
-                    modifier = Modifier
-                        .height(34.dp)
-                        .glassBackground(RoundedCornerShape(10.dp), elevation = 8.dp)
-                        .liquidClickable(RoundedCornerShape(10.dp)) {
-                            // 播放全都用「当前显示出来」的列表（过滤 + 排序后）
-                            playback.playAll(visible, 0, FAVORITES_SOURCE)
-                            onOpenPlayer()
-                        }
-                        .padding(horizontal = 12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlayTriangle(color = g.ink, size = 10.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "播放全部",
-                        style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = g.ink),
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "收藏",
+                            style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = g.ink),
+                        )
+                        Text(
+                            text = when (tab) {
+                                LibraryTab.Favorites -> if (query.isNotBlank()) {
+                                    "匹配 ${visible.size} / 共 ${favorites.size} 首"
+                                } else {
+                                    "${favorites.size} 首歌曲 · 本地收藏"
+                                }
+                                LibraryTab.Playlists -> "本地歌单与酷狗歌单"
+                            },
+                            style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
+                        )
+                    }
+                    if (tab == LibraryTab.Favorites && visible.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .height(34.dp)
+                                .glassBackground(RoundedCornerShape(10.dp), light = true, elevation = 8.dp)
+                                .liquidClickable(RoundedCornerShape(10.dp)) {
+                                    // 播放全都用「当前显示出来」的列表（过滤 + 排序后）
+                                    playback.playAll(visible, 0, FAVORITES_SOURCE)
+                                    onOpenPlayer()
+                                }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PlayTriangle(color = g.ink, size = 10.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "播放全部",
+                                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = g.ink),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                GlassSegmentedTabs(
+                    labels = LibraryTab.entries.map { it.label },
+                    selected = tab.ordinal,
+                    onSelect = { tab = LibraryTab.entries[it] },
+                    elevation = 6.dp,
+                )
+                Spacer(Modifier.height(10.dp))
+                if (tab == LibraryTab.Favorites && favorites.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FavoriteSearchField(
+                            query = query,
+                            onQueryChange = { query = it },
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        GlassSortPill(label = sort.label, descending = desc, onClick = { showSort = true })
+                    }
+                    Spacer(Modifier.height(10.dp))
                 }
             }
-        }
-        Spacer(Modifier.height(10.dp))
-        GlassSegmentedTabs(
-            labels = LibraryTab.entries.map { it.label },
-            selected = tab.ordinal,
-            onSelect = { tab = LibraryTab.entries[it] },
-            elevation = 6.dp,
-        )
-        Spacer(Modifier.height(10.dp))
-
-        when (tab) {
-            LibraryTab.Favorites -> FavoritesList(
-                playback = playback,
-                favorites = visible,
-                total = favorites.size,
-                query = query,
-                onQueryChange = { query = it },
-                sort = sort,
-                descending = desc,
-                onOpenSort = { showSort = true },
-            )
-            LibraryTab.Playlists -> MyPlaylistsPane(
-                playback = playback,
-                repo = repo,
-                onOpenPlaylist = onOpenPlaylist,
-                onOpenImport = onOpenImport,
-            )
-        }
-    }
+        },
+        content = {
+            when (tab) {
+                LibraryTab.Favorites -> FavoritesList(
+                    playback = playback,
+                    favorites = visible,
+                    total = favorites.size,
+                    query = query,
+                    onQueryChange = { query = it },
+                    sort = sort,
+                    descending = desc,
+                    onOpenSort = { showSort = true },
+                )
+                LibraryTab.Playlists -> MyPlaylistsPane(
+                    playback = playback,
+                    repo = repo,
+                    onOpenPlaylist = onOpenPlaylist,
+                    onOpenImport = onOpenImport,
+                )
+            }
+        },
+    )
 
     if (showSort) {
         SortDialog(
@@ -195,25 +219,12 @@ private fun FavoritesList(
     val playerState by playback.state.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        if (total > 0) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FavoriteSearchField(
-                    query = query,
-                    onQueryChange = onQueryChange,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                GlassSortPill(label = sort.label, descending = descending, onClick = onOpenSort)
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            contentPadding = PaddingValues(
+                top = LocalPageTopInset.current,
+                bottom = 24.dp + LocalBottomContentInset.current,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             when {
@@ -269,7 +280,7 @@ private fun FavoriteSearchField(
     Row(
         modifier = modifier
             .height(40.dp)
-            .glassBackground(RoundedCornerShape(50), strong = true, elevation = 8.dp)
+            .glassBackground(RoundedCornerShape(50), light = true, elevation = 8.dp)
             .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

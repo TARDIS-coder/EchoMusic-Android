@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -43,6 +45,7 @@ import com.echomusic.android.data.AppStyle
 import com.echomusic.android.data.NavBarStyle
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.ThemeColor
+import com.echomusic.android.data.ThemeColorGroup
 import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.player.AudioFx
 import com.echomusic.android.player.AudioOutputs
@@ -50,7 +53,11 @@ import com.echomusic.android.player.EqPreset
 import com.echomusic.android.player.OutputDevice
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.GlassDialog
+import com.echomusic.android.ui.components.liquidClickable
+import com.echomusic.android.ui.theme.GlassTokens
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.glassSeed
+import com.echomusic.android.ui.theme.paletteForSeed
 import com.echomusic.android.ui.theme.seed
 
 private fun formatFreq(hz: Int): String = when {
@@ -229,20 +236,21 @@ private fun FxSliderRow(
     }
 }
 
-/** 设置页「主题色」行（B5）：7 套配色，选中立即生效。 */
+/** 设置页「渐变主题色」行（原有 8 套多色相配色），选中立即生效。 */
 @Composable
 fun ThemeColorSettingRow() {
     val color by Session.themeColorFlow.collectAsStateWithLifecycle()
     val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
     var show by remember { mutableStateOf(false) }
     val winter = themeMode == ThemeMode.WINTER
+    val gradientActive = color.group == ThemeColorGroup.GRADIENT
     SettingRow(
-        title = "主题色",
-        value = if (winter) "冬日冰蓝（固定）" else color.label,
+        title = "渐变主题色",
+        value = if (winter) "冬日冰蓝（固定）" else if (gradientActive) color.label else "未启用",
         subtitle = if (winter) {
             "冬日主题自带冰雪配色，不受主题色影响；切回其它主题后恢复所选主题色"
         } else {
-            "换一套强调色与背景渐变；极光 = 主界面磨砂玻璃的默认风格"
+            "多色相渐变与彩色柔光，强调液态玻璃的流动感；与下方纯色主题独立"
         },
         onClick = if (winter) null else ({ show = true }),
         showChevron = !winter,
@@ -250,45 +258,105 @@ fun ThemeColorSettingRow() {
     if (show && !winter) {
         GlassDialog(
             onDismissRequest = { show = false },
-            title = { Text("主题色") },
+            title = { Text("渐变主题色") },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    ThemeColor.entries.forEach { c ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    Session.themeColor = c
-                                    show = false
-                                }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .background(c.seed),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = c.label,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            RadioButton(
-                                selected = c == color,
-                                onClick = {
-                                    Session.themeColor = c
-                                    show = false
-                                },
-                            )
+                    ThemeColor.gradientColors.forEach { c ->
+                        val preview = remember(c) {
+                            if (c == ThemeColor.FROST) {
+                                GlassTokens.Light.gradient
+                            } else {
+                                paletteForSeed(c.glassSeed ?: c.seed, dark = false).gradient
+                            }
                         }
+                        ThemeColorOptionRow(
+                            color = c,
+                            selected = c == color,
+                            swatch = Brush.linearGradient(preview + preview.first()),
+                            onClick = {
+                                Session.themeColor = c
+                                show = false
+                            },
+                        )
                     }
                 }
             },
             confirmButton = { TextButton(onClick = { show = false }) { Text("取消") } },
         )
+    }
+}
+
+/** 设置页「纯色主题色」行：与渐变主题分开选择，纯白为默认。 */
+@Composable
+fun PureThemeColorSettingRow() {
+    val color by Session.themeColorFlow.collectAsStateWithLifecycle()
+    val themeMode by Session.themeModeFlow.collectAsStateWithLifecycle()
+    var show by remember { mutableStateOf(false) }
+    val winter = themeMode == ThemeMode.WINTER
+    val solidActive = color.group == ThemeColorGroup.SOLID
+    SettingRow(
+        title = "纯色主题色",
+        value = if (winter) "冬日冰蓝（固定）" else if (solidActive) color.label else "未启用",
+        subtitle = if (winter) {
+            "冬日主题自带冰雪配色，不受主题色影响；切回其它主题后恢复所选主题色"
+        } else {
+            "单一纯色、不混合其它色相；纯白为默认，更能凸显液态玻璃的通透层次"
+        },
+        onClick = if (winter) null else ({ show = true }),
+        showChevron = !winter,
+    )
+    if (show && !winter) {
+        GlassDialog(
+            onDismissRequest = { show = false },
+            title = { Text("纯色主题色") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    ThemeColor.solidColors.forEach { c ->
+                        ThemeColorOptionRow(
+                            color = c,
+                            selected = c == color,
+                            swatch = Brush.linearGradient(listOf(c.seed, c.seed)),
+                            onClick = {
+                                Session.themeColor = c
+                                show = false
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { show = false }) { Text("取消") } },
+        )
+    }
+}
+
+@Composable
+private fun ThemeColorOptionRow(
+    color: ThemeColor,
+    selected: Boolean,
+    swatch: Brush,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidClickable(shape = RoundedCornerShape(12.dp), onClick = onClick)
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(swatch)
+                .clip(CircleShape),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = color.label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        RadioButton(selected = selected, onClick = onClick)
     }
 }
 

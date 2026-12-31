@@ -47,6 +47,7 @@ import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.GlassSegmentedTabs
 import com.echomusic.android.ui.components.liquidClickable
@@ -110,6 +111,9 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
         ) {
+            // 悬浮玻璃顶栏让位
+            Spacer(Modifier.height(LocalPageTopInset.current))
+
             // 分类切换：播放 / 外观 / 内容 / 账号 / 关于
             GlassSegmentedTabs(
                 labels = SettingsCategory.entries.map { it.label },
@@ -198,6 +202,7 @@ fun SettingsScreen(
                                     showChevron = true,
                                 )
                                 ThemeColorSettingRow()
+                                PureThemeColorSettingRow()
                                 GlassStyleSettingRow()
                                 NavBarStyleSettingRow()
                             }

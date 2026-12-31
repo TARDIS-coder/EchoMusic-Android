@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.data.LocalLibrary
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.SongRow
 import kotlinx.coroutines.launch
 
@@ -135,7 +136,12 @@ fun LocalSongsScreen(playback: PlaybackController, onBack: () -> Unit) {
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = LocalPageTopInset.current + 4.dp,
+                    bottom = 28.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 item(key = "local-header") {

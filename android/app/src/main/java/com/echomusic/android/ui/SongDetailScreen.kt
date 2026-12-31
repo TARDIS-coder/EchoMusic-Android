@@ -1,4 +1,4 @@
-﻿package com.echomusic.android.ui
+package com.echomusic.android.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +70,7 @@ import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.LocalPageTopInset
 import androidx.compose.foundation.shape.CircleShape
 
 /** 歌曲详情 / 档案页：基础信息、专辑发行信息、各音质文件情况。 */
@@ -158,7 +159,8 @@ fun SongDetailScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp)
+                    .padding(top = LocalPageTopInset.current),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 CoverImage(
