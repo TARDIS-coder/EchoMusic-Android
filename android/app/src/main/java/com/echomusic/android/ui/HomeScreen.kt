@@ -76,6 +76,9 @@ import com.echomusic.android.data.Song
 import com.echomusic.android.data.storageKey
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.AnimeChapterTitle
+import com.echomusic.android.ui.components.AnimeMiniTag
+import com.echomusic.android.ui.components.AnimeTitleFont
 import com.echomusic.android.ui.components.DashLine
 import com.echomusic.android.ui.components.ErrorBox
 import com.echomusic.android.ui.components.GlassSceneScaffold
@@ -222,18 +225,11 @@ private fun HomeContent(
             )
         }
         item {
-            StorySection(
-                newSongs = data.newSongs,
-                onOpenFm = onOpenFm,
-                onPlayAt = { i -> playback.playAll(data.newSongs, i) },
-                onPlayAll = {
-                    if (data.newSongs.isNotEmpty()) playback.playAll(data.newSongs, 0)
-                },
-            )
+            AnimeFmBanner(onClick = onOpenFm)
         }
         if (data.charts.any { it.songs.isNotEmpty() }) {
             item {
-                ChartsSection(
+                AnimeChartsSection(
                     charts = data.charts,
                     currentId = playerState.current?.id,
                     onOpenBoard = { b -> onOpenPlaylist(PlaylistSource.Rank(b.rankId, b.name, b.cover, b.update)) },
@@ -243,7 +239,7 @@ private fun HomeContent(
         }
         if (data.playlists.isNotEmpty()) {
             item {
-                PlaylistsSection(
+                AnimePlaylistsSection(
                     playlists = data.playlists,
                     onOpen = { p ->
                         onOpenPlaylist(
@@ -276,8 +272,8 @@ private fun HomeContent(
 // ==================== 白猫日和首页 ====================
 
 /**
- * 白猫日和的首页布局：角色头像顶栏 + 大插画今日推荐卡 + 新歌 / 榜单 / 歌单。
- * 与旧版磁盘机舞台完全分叉，不复用旧背景和玻璃顶栏。
+ * 白猫日和的首页布局：软件图标顶栏 + 今日推荐大卡 + 独立私人 FM 卡 + 横向榜单大卡 + 歌单画报。
+ * 与旧版磁盘机舞台完全分叉，不复用旧背景和玻璃顶栏；也不包含「新歌故事」区块。
  */
 @Composable
 private fun AnimeHomeContent(
@@ -540,6 +536,7 @@ private fun AnimeDailyCard(
             Text(
                 text = "今天也来听点什么？",
                 style = TextStyle(
+                    fontFamily = AnimeTitleFont,
                     fontSize = 21.sp,
                     lineHeight = 27.sp,
                     fontWeight = FontWeight.Bold,
@@ -593,6 +590,385 @@ private fun AnimeDailyCard(
                 )
             }
         }
+    }
+}
+
+// ==================== 白猫日和：私人 FM / 榜单 / 歌单 ====================
+
+/** 白猫日和首页的私人 FM 横卡（替代原「新歌故事」里的 FM 小卡）。 */
+@Composable
+private fun AnimeFmBanner(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(26.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(108.dp)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(AnimeTheme.BluePale, AnimeTheme.LavenderPale, AnimeTheme.PinkPale),
+                ),
+            )
+            .border(1.dp, AnimeTheme.Card.copy(alpha = 0.92f), shape)
+            .clickable(onClick = onClick),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.anime_blue_neko),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .fillMaxWidth(0.44f),
+        )
+        // 左侧纸感蒙层：让标题与说明不被右侧立绘抢走可读性
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0f to AnimeTheme.Paper.copy(alpha = 0.98f),
+                        0.45f to AnimeTheme.Paper.copy(alpha = 0.92f),
+                        0.70f to AnimeTheme.Paper.copy(alpha = 0.25f),
+                        1f to Color.Transparent,
+                    ),
+                ),
+        )
+        AnimeMiniTag(
+            text = "ON AIR",
+            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+            background = AnimeTheme.Card.copy(alpha = 0.90f),
+            contentColor = AnimeTheme.BlueDeep,
+        )
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 16.dp, end = 96.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(AnimeTheme.Card)
+                    .border(1.dp, AnimeTheme.Line, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Radio,
+                    contentDescription = null,
+                    tint = AnimeTheme.BlueDeep,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Pets,
+                        contentDescription = null,
+                        tint = AnimeTheme.BlueDeep,
+                        modifier = Modifier.size(10.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "WHITE CAT RADIO",
+                        style = TextStyle(
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.1.sp,
+                            color = AnimeTheme.BlueDeep,
+                        ),
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "私人 FM",
+                    style = TextStyle(
+                        fontFamily = AnimeTitleFont,
+                        fontSize = 20.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AnimeTheme.Ink,
+                    ),
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    text = "无限电台 · 按你的口味一直播",
+                    style = TextStyle(fontSize = 10.sp, color = AnimeTheme.InkSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** 白猫日和首页的榜单区：横向大卡轮播，替代原来的两列窄卡。 */
+@Composable
+private fun AnimeChartsSection(
+    charts: List<ChartBlock>,
+    currentId: String?,
+    onOpenBoard: (RankBoard) -> Unit,
+    onPlay: (ChartBlock, Int) -> Unit,
+) {
+    Column {
+        AnimeChapterTitle(
+            title = "榜单速览",
+            eyebrow = "CHARTS · 今日热播",
+        )
+        Spacer(Modifier.height(10.dp))
+        LazyRow(
+            contentPadding = PaddingValues(end = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(charts, key = { it.board.rankId }) { block ->
+                AnimeChartBoardCard(
+                    block = block,
+                    currentId = currentId,
+                    onOpenBoard = { onOpenBoard(block.board) },
+                    onPlay = { i -> onPlay(block, i) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnimeChartBoardCard(
+    block: ChartBlock,
+    currentId: String?,
+    onOpenBoard: () -> Unit,
+    onPlay: (Int) -> Unit,
+) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier = Modifier
+            .width(256.dp)
+            .clip(shape)
+            .background(AnimeTheme.Card)
+            .border(1.dp, AnimeTheme.Line, shape)
+            .clickable(onClick = onOpenBoard)
+            .padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CoverImage(
+                url = block.board.coverUrl,
+                modifier = Modifier.size(38.dp),
+                shape = RoundedCornerShape(12.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = block.board.name,
+                    style = TextStyle(
+                        fontFamily = AnimeTitleFont,
+                        fontSize = 16.5.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AnimeTheme.Ink,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (block.board.update.isNotBlank()) {
+                    Text(
+                        text = block.board.update,
+                        style = TextStyle(fontSize = 9.5.sp, color = AnimeTheme.InkSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "打开榜单",
+                tint = AnimeTheme.BlueDeep,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        if (block.songs.isEmpty()) {
+            Text(
+                text = "暂时取不到榜单歌曲",
+                style = TextStyle(fontSize = 10.sp, color = AnimeTheme.InkSecondary),
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                block.songs.take(3).forEachIndexed { i, song ->
+                    AnimeChartSongRow(
+                        song = song,
+                        index = i + 1,
+                        isCurrent = song.id == currentId,
+                        onClick = { onPlay(i) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnimeChartSongRow(
+    song: Song,
+    index: Int,
+    isCurrent: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isCurrent) AnimeTheme.BluePale else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(if (index == 1) AnimeTheme.PinkPale else AnimeTheme.LavenderPale),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = index.toString(),
+                style = TextStyle(
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (index == 1) AnimeTheme.BlueDark else AnimeTheme.InkSecondary,
+                ),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        CoverImage(
+            url = song.coverUrl,
+            modifier = Modifier.size(32.dp),
+            shape = RoundedCornerShape(9.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = song.name,
+                style = TextStyle(
+                    fontSize = 11.5.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = AnimeTheme.Ink,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = song.singer.ifBlank { "未知歌手" },
+                style = TextStyle(fontSize = 9.5.sp, color = AnimeTheme.InkSecondary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isCurrent) {
+            Waveform(color = AnimeTheme.BlueDeep, playing = true, barCount = 3, height = 12.dp)
+        } else {
+            PlayTriangle(color = AnimeTheme.BlueDeep, size = 10.dp)
+        }
+    }
+}
+
+/** 白猫日和首页的歌单区：带播放量的画报卡。 */
+@Composable
+private fun AnimePlaylistsSection(playlists: List<Playlist>, onOpen: (Playlist) -> Unit) {
+    Column {
+        AnimeChapterTitle(
+            title = "日和歌单",
+            eyebrow = "PLAYLISTS · 为你挑选",
+        )
+        Spacer(Modifier.height(10.dp))
+        LazyRow(
+            contentPadding = PaddingValues(end = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(playlists, key = { it.id }) { p ->
+                AnimePlaylistCard(playlist = p, onClick = { onOpen(p) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnimePlaylistCard(playlist: Playlist, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = Modifier
+            .width(146.dp)
+            .clip(shape)
+            .background(AnimeTheme.Card)
+            .border(1.dp, AnimeTheme.Line, shape)
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+    ) {
+        Box {
+            CoverImage(
+                url = playlist.coverUrl,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                shape = RoundedCornerShape(16.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(AnimeTheme.Card.copy(alpha = 0.90f))
+                    .border(1.dp, AnimeTheme.Line, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Pets,
+                    contentDescription = null,
+                    tint = AnimeTheme.BlueDeep,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
+            if (playlist.playCount > 0) {
+                AnimeMiniTag(
+                    text = Format.count(playlist.playCount),
+                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .size(28.dp)
+                    .background(AnimeTheme.BlueDeep, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                PlayTriangle(color = Color.White, size = 10.dp)
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(
+            text = playlist.name,
+            style = TextStyle(
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = AnimeTheme.Ink,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = playlist.creator.ifBlank { "酷狗歌单" },
+            style = TextStyle(fontSize = 9.5.sp, color = AnimeTheme.InkSecondary),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
