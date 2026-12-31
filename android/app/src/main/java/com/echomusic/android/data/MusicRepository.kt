@@ -2,6 +2,7 @@ package com.echomusic.android.data
 
 import com.echomusic.android.BuildConfig
 import com.echomusic.android.core.AppUpdate
+import com.echomusic.android.core.UpdateCard
 import com.echomusic.android.core.UpdateCheckResult
 import com.echomusic.android.core.UpdateInfo
 import kotlinx.coroutines.CancellationException
@@ -150,9 +151,22 @@ class MusicRepository(private val api: KugouApi) {
      * - 一个可用清单都没有 → [UpdateCheckResult.Failed]。
      */
     suspend fun checkUpdate(
-        urls: List<String> = AppUpdate.UPDATE_URLS,
+        urls: List<String> = AppUpdate.NEXT_UPDATE_URLS,
         currentCode: Int = BuildConfig.VERSION_CODE,
-        settleMs: Long = 1_000L,
+        settleMs: Long = 1_500L,
+    ): UpdateCheckResult {
+        val primary = checkSources(urls, currentCode, settleMs)
+        // 新通道整体不可达时回退旧通道：旧通道最高只到桥接版，不会把 2.2.0 误发给旧客户端。
+        if (primary is UpdateCheckResult.Failed && urls == AppUpdate.NEXT_UPDATE_URLS) {
+            return checkSources(AppUpdate.UPDATE_URLS, currentCode, settleMs)
+        }
+        return primary
+    }
+
+    private suspend fun checkSources(
+        urls: List<String>,
+        currentCode: Int,
+        settleMs: Long,
     ): UpdateCheckResult = coroutineScope {
         val inbox = Channel<Fetched>(Channel.UNLIMITED)
         val jobs = urls.map { url ->
@@ -168,7 +182,6 @@ class MusicRepository(private val api: KugouApi) {
             }
         }
         var best: UpdateInfo? = null
-        var usable = 0
         var received = 0
         var graceEnd = 0L
         try {
@@ -182,19 +195,20 @@ class MusicRepository(private val api: KugouApi) {
                 }
                 received++
                 val info = AppUpdate.parse(item.raw ?: continue) ?: continue
-                usable++
+                // 新协议要求的版本高于当前客户端时忽略，不把它当成“更新结论”；
+                // 旧通道里受支持的桥接版清单仍然会参与比较。
+                if (!AppUpdate.isProtocolSupported(info)) continue
                 if (best == null || info.versionCode > best!!.versionCode) best = info
                 val cur = best
                 if (cur != null && AppUpdate.isNewer(cur.versionCode, currentCode)) {
-                    return@coroutineScope UpdateCheckResult.Available(cur)
+                    return@coroutineScope UpdateCheckResult.Available(resolveUpdateCard(cur))
                 }
-                if (usable >= AGREE_COUNT) break
                 if (graceEnd == 0L) graceEnd = System.currentTimeMillis() + settleMs
             }
             val b = best
             when {
                 b == null -> UpdateCheckResult.Failed()
-                AppUpdate.isNewer(b.versionCode, currentCode) -> UpdateCheckResult.Available(b)
+                AppUpdate.isNewer(b.versionCode, currentCode) -> UpdateCheckResult.Available(resolveUpdateCard(b))
                 else -> UpdateCheckResult.UpToDate(current = currentCode, latest = b.versionCode)
             }
         } finally {
@@ -203,13 +217,26 @@ class MusicRepository(private val api: KugouApi) {
         }
     }
 
+    /**
+     * 解析独立更新卡片：优先使用清单内联配置；带 cardUrl 时再取一次远程卡片描述。
+     * 远程请求最多 3 秒且只接受协议 v1 的 JSON，失败时完整保留内联配置，不阻塞更新检查。
+     */
+    private suspend fun resolveUpdateCard(info: UpdateInfo): UpdateInfo {
+        val inline = info.updateCard ?: return info
+        if (!inline.isMajor || inline.cardUrl.isBlank()) return info
+        val raw = try {
+            withTimeoutOrNull(3_000L) { api.fetchText(inline.cardUrl) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        val remote = raw?.let { UpdateCard.parse(it, fallback = inline, allowCardUrl = false) }
+        return info.copy(updateCard = remote ?: inline)
+    }
+
     /** 单个更新源的拉取结果（`raw == null` 表示该源失败/超时）。 */
     private data class Fetched(val raw: String?)
-
-    private companion object {
-        /** 有多少个源都给出可用清单（且都说不比当前新）就可以直接收尾，不再等其它源。 */
-        const val AGREE_COUNT = 3
-    }
 
     suspend fun songDetail(song: Song): SongDetail = api.songDetail(song)
 

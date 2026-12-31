@@ -1,0 +1,13 @@
+{
+    "versionCode": 34,
+    "versionName": "2.1.2-bridge",
+    "notes": "- 更新页升级：重大版本可使用全新的独立更新卡片\n- 接入新的更新通道，后续 2.2.0 重大版本仅向本桥接版及更高版本推送\n- 设置 → 内容 新增「导出数据」，可导出收藏、歌单、历史与偏好设置的 JSON 备份（不包含登录凭证）\n- 优化更新检查：多个更新源返回旧缓存时也会继续等待最新版本的清单",
+    "apkUrl": "https://github.com/TARDIS-coder/Frostune/releases/download/v2.1.2-bridge/Frostune-2.1.2-bridge-release.apk",
+    "sizeBytes": 17672878,
+    "publishedAt": "2026-12-31",
+    "minUpdaterProtocol": 2,
+    "updateCard": {
+        "schema": 1,
+        "kind": "standard"
+    }
+}

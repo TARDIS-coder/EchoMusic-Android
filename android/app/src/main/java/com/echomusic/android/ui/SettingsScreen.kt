@@ -1,6 +1,8 @@
 package com.echomusic.android.ui
 
 import androidx.compose.foundation.clickable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.imageLoader
 import com.echomusic.android.BuildConfig
+import com.echomusic.android.core.Format
+import com.echomusic.android.data.DataExporter
 import com.echomusic.android.data.Quality
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.ThemeMode
@@ -52,6 +57,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** 设置页：默认音质、主题、内容与存储、账号、关于入口。 */
 @OptIn(coil.annotation.ExperimentalCoilApi::class)
@@ -78,6 +85,23 @@ fun SettingsScreen(
     var showSpeed by remember { mutableStateOf(false) }
 
     var category by remember { mutableStateOf(SettingsCategory.Play) }
+    val exportScope = rememberCoroutineScope()
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            exportScope.launch {
+                try {
+                    val bytes = DataExporter.export(context, uri)
+                    playback.notify("数据已导出（${(bytes + 1023) / 1024} KB）")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    playback.notify("导出失败：${Format.friendlyMessage(e)}")
+                }
+            }
+        }
+    }
 
     GlassPage(title = "设置", onBack = onBack) {
         Column(
@@ -190,6 +214,12 @@ fun SettingsScreen(
                                     title = "导入外部歌单",
                                     subtitle = "网易云音乐 / QQ音乐 / 酷狗",
                                     onClick = onOpenImport,
+                                    showChevron = true,
+                                )
+                                SettingRow(
+                                    title = "导出数据",
+                                    subtitle = "导出收藏、歌单、历史与偏好设置（不含登录凭证），保存为 JSON 备份",
+                                    onClick = { exportLauncher.launch(DataExporter.suggestedFileName()) },
                                     showChevron = true,
                                 )
                                 SettingRow(

@@ -12,8 +12,9 @@ android {
         applicationId = "com.echomusic.android"
         minSdk = 24
         targetSdk = 35
-        versionCode = 33
-        versionName = "2.1.1"
+        // 桥接版：特别版本名，负责把旧客户端接到新更新通道和新卡片协议上。
+        versionCode = 34
+        versionName = "2.1.2-bridge"
         vectorDrawables { useSupportLibrary = true }
     }
 
