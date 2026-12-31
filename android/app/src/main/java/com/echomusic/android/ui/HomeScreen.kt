@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,6 +35,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -77,8 +79,12 @@ import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.components.WinterMark
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalBackdrop
 import com.echomusic.android.ui.theme.glassBackground
 import com.echomusic.android.ui.theme.LocalWinter
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -361,6 +367,32 @@ private fun SectionHeaderRow(
 
 // ==================== 每日推荐舞台 ====================
 
+/** 无限唱片流的锚点：取一个足够大的、按唱片数量对齐的中点，左右都能一直滑。 */
+private fun loopCenterFor(size: Int): Int =
+    if (size <= 0) 0 else (Int.MAX_VALUE / 2 / size) * size
+
+/** 在环形唱片序列里从 [from] 到 [to] 的最短位移（正向 +，反向 -）。 */
+private fun shortestLoopDelta(from: Int, to: Int, size: Int): Int {
+    if (size <= 0) return 0
+    val forward = (((to - from) % size) + size) % size
+    return if (forward <= size / 2) forward else forward - size
+}
+
+/** 当前离唱片机卡槽圆心最近的可见唱片：返回虚拟下标与距离（像素）。 */
+private fun nearestVisibleItem(state: LazyListState, slotCenterPx: Float): Pair<Int, Float>? {
+    var best = -1
+    var bestDist = Float.MAX_VALUE
+    for (item in state.layoutInfo.visibleItemsInfo) {
+        val center = item.offset + item.size / 2f
+        val d = kotlin.math.abs(center - slotCenterPx)
+        if (d < bestDist) {
+            bestDist = d
+            best = item.index
+        }
+    }
+    return if (best >= 0) best to bestDist else null
+}
+
 @Composable
 private fun DailySection(
     daily: List<Song>,
@@ -375,7 +407,13 @@ private fun DailySection(
     onOpenPlayer: () -> Unit,
 ) {
     val g = LocalGlassColors.current
-    val listState = rememberLazyListState()
+    // 环形唱片流：内容按 daily.size 重复无限份，锚点放在中段，左右都滑不到尽头
+    val loopCenter = remember(daily.size) { loopCenterFor(daily.size) }
+    val initialLoopIndex = remember {
+        val real = daily.indexOfFirst { it.id == currentId }
+        if (daily.isEmpty()) 0 else loopCenter + (if (real >= 0) real else 0)
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialLoopIndex)
     // 唱片机卡槽（左侧方形卡片）的位置：contentPadding 44dp + 唱片半径 43dp = 唱片对齐时的圆心
     val slotCenterPx = with(LocalDensity.current) { 87.dp.toPx() }
     // 手势松手后，若最近的唱片离槽位圆心不超过这个距离就认为已经对齐（避免抖动式微调）
@@ -384,28 +422,15 @@ private fun DailySection(
     val currentIdState = rememberUpdatedState(currentId)
     val playAtState = rememberUpdatedState(onPlayAt)
 
-    // 唱片机口当前对准的唱片下标：取离槽位圆心最近的可见唱片；没有可见项时回退到当前曲目（不在 daily 则 0）
-    val alignedIndex by remember(daily, slotCenterPx) {
-        derivedStateOf {
-            val items = listState.layoutInfo.visibleItemsInfo
-            var best = -1
-            var bestDist = Float.MAX_VALUE
-            for (item in items) {
-                val center = item.offset + item.size / 2f
-                val d = kotlin.math.abs(center - slotCenterPx)
-                if (d < bestDist) {
-                    bestDist = d
-                    best = item.index
-                }
-            }
-            if (best >= 0) {
-                best
-            } else {
-                val id = currentIdState.value
-                val cur = if (id == null) -1 else daily.indexOfFirst { it.id == id }
-                if (cur >= 0) cur else 0
-            }
-        }
+    // 唱片机口当前对准的唱片下标：取离槽位圆心最近的可见唱片（虚拟下标映射回 daily）
+    val alignedVirtual by remember(daily, slotCenterPx) {
+        derivedStateOf { nearestVisibleItem(listState, slotCenterPx)?.first ?: -1 }
+    }
+    val alignedIndex = if (daily.isNotEmpty() && alignedVirtual >= 0) {
+        alignedVirtual % daily.size
+    } else {
+        val cur = daily.indexOfFirst { it.id == currentIdState.value }
+        if (cur >= 0) cur else 0
     }
     // 卡片 = 唱片机口对准的那张唱片（而不是播放器里正在播的那首），两者身份一致时才镜像播放状态
     val stageSong = daily.getOrNull(alignedIndex) ?: daily.firstOrNull()
@@ -422,9 +447,14 @@ private fun DailySection(
         settledIds = dailyIds
         if (daily.isEmpty()) return@LaunchedEffect
         if (dataChanged) {
-            listState.scrollToItem(if (currentIndex in daily.indices) currentIndex else 0)
+            // 新数据 / 新长度：回到新环形锚点，瞬时定位避免错位
+            listState.scrollToItem(loopCenter + if (currentIndex in daily.indices) currentIndex else 0)
         } else if (currentIndex in daily.indices) {
-            listState.animateScrollToItem(currentIndex)
+            // 外部切歌 / 手动选中的唱片：沿最短方向吸附到它的虚拟副本
+            val anchor = nearestVisibleItem(listState, slotCenterPx)?.first ?: listState.firstVisibleItemIndex
+            val anchorReal = anchor % daily.size
+            val delta = shortestLoopDelta(anchorReal, currentIndex, daily.size)
+            listState.animateScrollToItem(anchor + delta)
         }
     }
 
@@ -439,25 +469,27 @@ private fun DailySection(
             }
             if (!scrolling) return@collect // 初始态、数据变更导致的非手势滚动不触发
             scrolling = false
-            val items = listState.layoutInfo.visibleItemsInfo
-            var best = -1
-            var bestDist = Float.MAX_VALUE
-            for (item in items) {
-                val center = item.offset + item.size / 2f
-                val d = kotlin.math.abs(center - slotCenterPx)
-                if (d < bestDist) {
-                    bestDist = d
-                    best = item.index
-                }
-            }
-            val song = dailyState.value.getOrNull(best) ?: return@collect
+            val (best, bestDist) = nearestVisibleItem(listState, slotCenterPx) ?: return@collect
+            val dailyNow = dailyState.value
+            if (dailyNow.isEmpty()) return@collect
+            val real = best % dailyNow.size
+            val song = dailyNow.getOrNull(real) ?: return@collect
             if (song.id != currentIdState.value) {
                 // 对准的是另一首歌：起播（currentId 变化后由上面的吸附动画精确吸回槽位）
-                playAtState.value(best)
+                playAtState.value(real)
             } else if (bestDist > snapThresholdPx) {
                 listState.animateScrollToItem(best)
             }
         }
+    }
+
+    // 唱片列单独录进内容采样层：上面的播放卡片玻璃实时透出并折射下方的唱片
+    val ambientBackdrop = LocalBackdrop.current
+    val recordBackdrop = rememberLayerBackdrop()
+    val cardBackdrop = if (ambientBackdrop != null) {
+        rememberCombinedBackdrop(ambientBackdrop, recordBackdrop)
+    } else {
+        null
     }
 
     Column {
@@ -466,9 +498,6 @@ private fun DailySection(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                // 唱片机底座也做成一块玻璃托盘，圆片与方形卡槽浮在玻璃上
-                .glassBackground(RoundedCornerShape(26.dp), light = true, elevation = 12.dp)
-                .padding(vertical = 8.dp)
                 .height(104.dp),
         ) {
             if (daily.isEmpty()) {
@@ -486,17 +515,22 @@ private fun DailySection(
                 // 下层：横向滑动的圆形唱片（首个缩进 44dp，进入唱片机位时被方形卡片压住大半）
                 LazyRow(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(recordBackdrop),
                     contentPadding = PaddingValues(start = 44.dp, end = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    itemsIndexed(daily, key = { i, s -> "daily-$i-${s.id}" }) { i, song ->
+                    // 无限循环：每次只渲染当前可见的唱片，虚拟下标映射回 daily 的真实下标
+                    items(count = Int.MAX_VALUE, key = { "daily-loop-$it" }) { virtual ->
+                        val real = virtual % daily.size
+                        val song = daily[real]
                         Box(
                             modifier = Modifier
                                 .size(86.dp)
-                                .glassBackground(CircleShape, elevation = 8.dp)
-                                .liquidClickable(CircleShape) { onPlayAt(i) },
+                                .glassBackground(CircleShape, light = true, elevation = 10.dp)
+                                .liquidClickable(CircleShape) { onPlayAt(real) },
                             contentAlignment = Alignment.Center,
                         ) {
                             CoverImage(
@@ -511,20 +545,22 @@ private fun DailySection(
                 }
             }
             // 上层：固定的方形唱片机卡片（显示唱片机口对准的那张唱片）
-            DailyMainCard(
-                song = stageSong,
-                isPlaying = stageIsCurrent && playerIsPlaying,
-                isBuffering = stageIsCurrent && playerIsBuffering,
-                onToggle = {
-                    when {
-                        stageIsCurrent -> onTogglePlayPause()
-                        daily.isNotEmpty() -> onPlayAt(alignedIndex.coerceIn(0, daily.lastIndex))
-                        else -> onEmptyDaily()
-                    }
-                },
-                onOpen = onOpenPlayer,
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
+            CompositionLocalProvider(LocalBackdrop provides (cardBackdrop ?: ambientBackdrop)) {
+                DailyMainCard(
+                    song = stageSong,
+                    isPlaying = stageIsCurrent && playerIsPlaying,
+                    isBuffering = stageIsCurrent && playerIsBuffering,
+                    onToggle = {
+                        when {
+                            stageIsCurrent -> onTogglePlayPause()
+                            daily.isNotEmpty() -> onPlayAt(alignedIndex.coerceIn(0, daily.lastIndex))
+                            else -> onEmptyDaily()
+                        }
+                    },
+                    onOpen = onOpenPlayer,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+            }
         }
     }
 }
@@ -542,7 +578,8 @@ private fun DailyMainCard(
     Column(
         modifier = modifier
             .size(104.dp)
-            .glassBackground(RoundedCornerShape(16.dp), elevation = 12.dp)
+            // 轻玻璃层：下方唱片列会通过内容采样层实时透出来
+            .glassBackground(RoundedCornerShape(16.dp), light = true, elevation = 14.dp)
             .liquidClickable(RoundedCornerShape(16.dp), onClick = onOpen)
             .padding(10.dp),
     ) {
