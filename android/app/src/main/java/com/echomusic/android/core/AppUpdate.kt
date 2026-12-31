@@ -12,6 +12,10 @@ data class UpdateInfo(
     val sizeBytes: Long = 0L,
     /** 发布日期（`yyyy-MM-dd` 之类，原样展示）。 */
     val publishedAt: String = "",
+    /** 更新清单协议要求的最低客户端协议版本；旧客户端会忽略这个字段。 */
+    val minUpdaterProtocol: Int = 1,
+    /** 可选的更新卡片描述（内联或带 cardUrl 的远程入口）。 */
+    val updateCard: UpdateCardSpec? = null,
 ) {
     /** 更新说明按行拆成要点（去掉行首的 `-` / `•` / `·`，丢弃空行）。 */
     val highlights: List<String> get() = AppUpdate.splitNotes(notes)
@@ -40,6 +44,9 @@ sealed interface UpdateCheckResult {
  */
 object AppUpdate {
 
+    /** 当前桥接版内置的更新协议版本：用于识别支持新通道 / 新卡片的客户端。 */
+    const val UPDATE_PROTOCOL_VERSION = 2
+
     /**
      * 更新源（按优先顺序）：仓库根目录 `update.json` 的多个镜像。
      * 前几条是国内实测可达的 jsDelivr 节点与 GitHub 加速代理（cdn.jsdelivr.net / raw.githubusercontent
@@ -56,6 +63,19 @@ object AppUpdate {
         "https://tardis-coder.github.io/Frostune/update.json",
     )
 
+    /**
+     * 新通道：仅桥接版（2.1.2）及后续版本内置这些地址。
+     * 旧版 2.1.1 不认识 update-next.json，也就无法看到只对新通道发布的 2.2.0。
+     */
+    val NEXT_UPDATE_URLS: List<String> = UPDATE_URLS.map { it.replace("/update.json", "/update-next.json") }
+
+    /** 桥接版同时检查新通道与旧通道：新通道失败时仍能回退到旧通道的桥接版清单。 */
+    val CHECK_URLS: List<String> = NEXT_UPDATE_URLS + UPDATE_URLS
+
+    /** 清单要求的最低协议版本是否已被当前客户端支持。 */
+    fun isProtocolSupported(info: UpdateInfo, clientProtocol: Int = UPDATE_PROTOCOL_VERSION): Boolean =
+        info.minUpdaterProtocol <= clientProtocol
+
     fun isNewer(remoteCode: Int, currentCode: Int): Boolean = remoteCode > currentCode
 
     /** 解析清单；坏 JSON / 缺 `versionCode` / `versionCode <= 0` 一律返回 null。 */
@@ -71,6 +91,8 @@ object AppUpdate {
                 apkUrl = o.optString("apkUrl").trim(),
                 sizeBytes = o.optLong("sizeBytes", 0L).coerceAtLeast(0L),
                 publishedAt = o.optString("publishedAt").trim(),
+                minUpdaterProtocol = o.optInt("minUpdaterProtocol", 1).coerceAtLeast(1),
+                updateCard = o.optJSONObject("updateCard")?.let { UpdateCard.parseObject(it) },
             )
         } catch (e: Exception) {
             null

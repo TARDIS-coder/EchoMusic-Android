@@ -58,6 +58,37 @@ class AppUpdateTest {
     }
 
     @Test
+    fun bridgeChannelIsSeparateFromLegacyUpdateJson() {
+        assertTrue(AppUpdate.NEXT_UPDATE_URLS.size == AppUpdate.UPDATE_URLS.size)
+        assertTrue(AppUpdate.NEXT_UPDATE_URLS.all { it.startsWith("https://") && it.endsWith("update-next.json") })
+        assertTrue(AppUpdate.CHECK_URLS.containsAll(AppUpdate.NEXT_UPDATE_URLS))
+        assertTrue(AppUpdate.CHECK_URLS.containsAll(AppUpdate.UPDATE_URLS))
+        // 旧通道 URL 保持不变：旧版 2.1.1 只会看到旧通道最高版本
+        assertTrue(AppUpdate.UPDATE_URLS.none { it.endsWith("update-next.json") })
+    }
+
+    @Test
+    fun manifestCarriesInlineCardAndProtocolRequirement() {
+        val json = """{"versionCode":35,"versionName":"2.2.0","minUpdaterProtocol":2,
+            "updateCard":{"schema":1,"kind":"major","template":"milestone-frost","headline":"新版本"}}"""
+        val info = AppUpdate.parse(json)!!
+        assertEquals(2, info.minUpdaterProtocol)
+        assertTrue(info.updateCard!!.isMajor)
+        assertEquals("milestone-frost", info.updateCard!!.template)
+        assertEquals("新版本", info.updateCard!!.headline)
+    }
+
+    @Test
+    fun protocolGateRejectsManifestTargetingNewerClient() {
+        val old = """{"versionCode":34,"versionName":"2.1.2-bridge"}"""
+        val future = """{"versionCode":40,"versionName":"2.4.0","minUpdaterProtocol":3}"""
+        val oldInfo = AppUpdate.parse(old)!!
+        val futureInfo = AppUpdate.parse(future)!!
+        assertTrue(AppUpdate.isProtocolSupported(oldInfo))
+        assertFalse(AppUpdate.isProtocolSupported(futureInfo))
+    }
+
+    @Test
     fun splitNotesDropsBulletsAndBlankLines() {
         val notes = "- 新增检查更新页\n\n• 液态玻璃更通透\n· 修复关于页图标居中\n  * 普通行  \n"
         assertEquals(

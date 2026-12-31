@@ -188,7 +188,14 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
 
     // 撕页转场：检测到新版本后停留 AUTO_PEEL_MS 自动翻页（不再需要手动点海报）；翻完下面的内容才依次入场
     LaunchedEffect(ui) {
-        if (ui is UpdateUi.Available) {
+        val current = ui
+        if (current is UpdateUi.Available) {
+            if (current.info.updateCard?.isMajor == true) {
+                // 重大更新使用独立卡片：不播放旧的撕页等待，直接展示新卡片
+                peel.snapTo(1f)
+                revealed = true
+                return@LaunchedEffect
+            }
             delay(AUTO_PEEL_MS)
             peel.animateTo(1f, tween(durationMillis = PEEL_MS, easing = PeelEasing))
             revealed = true
@@ -530,6 +537,18 @@ private fun AvailableView(
     onLater: () -> Unit,
     onRecheck: () -> Unit,
 ) {
+    if (info.updateCard?.isMajor == true) {
+        MajorAvailableView(
+            g = g,
+            info = info,
+            downloadState = downloadState,
+            onDownload = onDownload,
+            onCopyLink = onCopyLink,
+            onLater = onLater,
+            onRecheck = onRecheck,
+        )
+        return
+    }
     val scroll = rememberScrollState()
     // 翻页完成后新版本主视觉轻微回落放大（0.985 → 1），接续撕页动作
     val heroSettle = remember { Animatable(0f) }
@@ -580,78 +599,15 @@ private fun AvailableView(
                     )
                 }
                 Spacer(Modifier.height(22.dp))
-                val dl = downloadState
-                val primaryLabel = when {
-                    dl is ApkDownloadState.Running -> "下载中 ${UpdateProgress.label(dl.downloaded, dl.total)} · 点击取消"
-                    dl is ApkDownloadState.Done -> "安装更新"
-                    dl is ApkDownloadState.Failed -> "重新下载"
-                    else -> "下载并安装"
-                }
-                PillButton(
+                UpdateActions(
                     g = g,
-                    text = primaryLabel,
-                    filled = true,
-                    onClick = onDownload,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .updateEnter(2, ready = revealed),
-                )
-                // 下载中：细进度条 + 已下载 / 总大小；失败：错误原因
-                if (dl is ApkDownloadState.Running) {
-                    Spacer(Modifier.height(10.dp))
-                    DownloadProgressBar(
-                        g = g,
-                        downloaded = dl.downloaded,
-                        total = dl.total,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .updateEnter(2, ready = revealed),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    val total = dl.total
-                    Text(
-                        text = "正在应用内下载安装包 · 已下载 ${UpdateProgress.mb(dl.downloaded)} MB" +
-                            if (total > 0L) " / ${UpdateProgress.mb(total)} MB" else "",
-                        style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.updateEnter(2, ready = revealed),
-                    )
-                } else if (dl is ApkDownloadState.Done) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "下载完成（${UpdateProgress.mb(dl.size)} MB）· 将调起系统安装器",
-                        style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.updateEnter(2, ready = revealed),
-                    )
-                } else if (dl is ApkDownloadState.Failed) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "下载失败：${dl.message}",
-                        style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.updateEnter(2, ready = revealed),
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .updateEnter(3, ready = revealed),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PillButton(g = g, text = "复制下载链接", filled = false, onClick = onCopyLink)
-                    Spacer(Modifier.width(10.dp))
-                    PillButton(g = g, text = "稍后再说", filled = false, onClick = onLater)
-                }
-                Spacer(Modifier.height(4.dp))
-                PillButton(
-                    g = g,
-                    text = "重新检查",
-                    filled = false,
-                    onClick = onRecheck,
-                    modifier = Modifier.updateEnter(4, ready = revealed),
+                    info = info,
+                    downloadState = downloadState,
+                    ready = revealed,
+                    onDownload = onDownload,
+                    onCopyLink = onCopyLink,
+                    onLater = onLater,
+                    onRecheck = onRecheck,
                 )
                 Spacer(Modifier.height(28.dp))
             }
@@ -670,6 +626,151 @@ private fun AvailableView(
             }
         }
     }
+}
+
+/**
+ * 重大更新独立卡片视图：主视觉由 updateCard 描述驱动，更新内容 / 下载 / 安装沿用普通更新的组件。
+ */
+@Composable
+private fun MajorAvailableView(
+    g: GlassColors,
+    info: UpdateInfo,
+    downloadState: ApkDownloadState,
+    onDownload: () -> Unit,
+    onCopyLink: () -> Unit,
+    onLater: () -> Unit,
+    onRecheck: () -> Unit,
+) {
+    val card = info.updateCard ?: return
+    val scroll = rememberScrollState()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val cardW = minOf(348.dp, maxWidth - 36.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(horizontal = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(10.dp))
+            MajorUpdateCard(
+                g = g,
+                info = info,
+                card = card,
+                width = cardW,
+                modifier = Modifier.updateEnter(0, ready = true),
+            )
+            Spacer(Modifier.height(16.dp))
+            NotesCard(
+                g = g,
+                info = info,
+                ready = true,
+                modifier = Modifier.updateEnter(1, ready = true),
+            )
+            Spacer(Modifier.height(18.dp))
+            UpdateActions(
+                g = g,
+                info = info,
+                downloadState = downloadState,
+                ready = true,
+                onDownload = onDownload,
+                onCopyLink = onCopyLink,
+                onLater = onLater,
+                onRecheck = onRecheck,
+            )
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+/**
+ * 更新操作区：下载 / 取消 / 重试 / 安装 / 复制链接 / 稍后 / 重新检查。
+ * 普通更新与重大更新共用，确保两种卡片下的下载和安装行为完全一致。
+ */
+@Composable
+private fun UpdateActions(
+    g: GlassColors,
+    info: UpdateInfo,
+    downloadState: ApkDownloadState,
+    ready: Boolean,
+    onDownload: () -> Unit,
+    onCopyLink: () -> Unit,
+    onLater: () -> Unit,
+    onRecheck: () -> Unit,
+) {
+    val dl = downloadState
+    val primaryLabel = when {
+        dl is ApkDownloadState.Running -> "下载中 ${UpdateProgress.label(dl.downloaded, dl.total)} · 点击取消"
+        dl is ApkDownloadState.Done -> "安装更新"
+        dl is ApkDownloadState.Failed -> "重新下载"
+        else -> "下载并安装"
+    }
+    PillButton(
+        g = g,
+        text = primaryLabel,
+        filled = true,
+        onClick = onDownload,
+        modifier = Modifier
+            .fillMaxWidth()
+            .updateEnter(2, ready = ready),
+    )
+    // 下载中：细进度条 + 已下载 / 总大小；失败：错误原因
+    if (dl is ApkDownloadState.Running) {
+        Spacer(Modifier.height(10.dp))
+        DownloadProgressBar(
+            g = g,
+            downloaded = dl.downloaded,
+            total = dl.total,
+            modifier = Modifier
+                .fillMaxWidth()
+                .updateEnter(2, ready = ready),
+        )
+        Spacer(Modifier.height(6.dp))
+        val total = dl.total
+        Text(
+            text = "正在应用内下载安装包 · 已下载 ${UpdateProgress.mb(dl.downloaded)} MB" +
+                if (total > 0L) " / ${UpdateProgress.mb(total)} MB" else "",
+            style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.updateEnter(2, ready = ready),
+        )
+    } else if (dl is ApkDownloadState.Done) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "下载完成（${UpdateProgress.mb(dl.size)} MB）· 将调起系统安装器",
+            style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.updateEnter(2, ready = ready),
+        )
+    } else if (dl is ApkDownloadState.Failed) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "下载失败：${dl.message}",
+            style = TextStyle(fontSize = 11.sp, color = g.inkSecondary),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.updateEnter(2, ready = ready),
+        )
+    }
+    Spacer(Modifier.height(6.dp))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .updateEnter(3, ready = ready),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PillButton(g = g, text = "复制下载链接", filled = false, onClick = onCopyLink)
+        Spacer(Modifier.width(10.dp))
+        PillButton(g = g, text = "稍后再说", filled = false, onClick = onLater)
+    }
+    Spacer(Modifier.height(4.dp))
+    PillButton(
+        g = g,
+        text = "重新检查",
+        filled = false,
+        onClick = onRecheck,
+        modifier = Modifier.updateEnter(4, ready = ready),
+    )
 }
 
 /** 新版本「主视觉」块，尺寸与旧海报完全一致（撕开后原地露出）。1.18.3 重排视觉层次。 */

@@ -536,6 +536,12 @@ object Session {
 
     fun resumePosition(songId: String): Long = resumeMap()[songId] ?: 0L
 
+    /** 导出备用：全部单曲续播位置（只读副本，不含设备 / 登录凭证）。 */
+    fun resumePositions(): Map<String, Long> = resumeMap().toMap()
+
+    /** 导出备用：听歌时长的原始 JSON（按天 12 个 2 小时桶）。 */
+    fun listeningStatsRaw(): String = prefs.getString("listen_time", null).orEmpty()
+
     /** 记录单曲续播位置（最多保留 200 首，超出淘汰最久未更新的）。 */
     fun saveResumePosition(songId: String, ms: Long) {
         if (songId.isEmpty()) return

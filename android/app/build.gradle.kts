@@ -15,7 +15,7 @@ android {
         applicationId = "com.echomusic.android"
         minSdk = 24
         targetSdk = 35
-        // 2.2.0 为当前开发版本，尚未发布；正式发布前保持 update.json 指向 2.1.1。
+        // 2.2.0 为当前开发版本，尚未发布；update.json / update-next.json 仍指向当前桥接版。
         versionCode = 35
         versionName = "2.2.0"
         vectorDrawables { useSupportLibrary = true }
