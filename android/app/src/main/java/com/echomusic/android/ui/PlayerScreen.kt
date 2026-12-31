@@ -139,10 +139,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -194,23 +197,63 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** 只音全屏歌词的逐行景深：460ms 基准（模糊 230ms）、520ms 透明度，按距离错峰 0–140ms；缩放另外走弹簧。 */
+/** 全屏歌词：460ms 景深基准（模糊 230ms）、520ms 透明度，按距离错峰 0–140ms；缩放用分层弹簧。 */
 private val LyricMotionEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 private const val LYRIC_DEPTH_MS = 460
 private const val LYRIC_ALPHA_MS = 520
 private const val LYRIC_STAGGER_MS = 140f
 
+// 全屏歌词的显示规格：比旧版更大、更易读，同时保留「当前行突出、远处行退后」的层次。
+private const val LYRIC_FONT_SP = 20f
+private const val LYRIC_LINE_HEIGHT_SP = 36f
+private const val LYRIC_ITEM_VPAD_DP = 10f
+private const val LYRIC_ACTIVE_SCALE = 1.06f
+private const val LYRIC_INACTIVE_SCALE_FLOOR = 0.90f
+private const val LYRIC_INACTIVE_SCALE_DEPTH = 0.08f
+private const val LYRIC_ACTIVE_BASE_ALPHA = 0.42f
+private const val LYRIC_INACTIVE_ALPHA_FLOOR = 0.62f
+private const val LYRIC_INACTIVE_ALPHA_DEPTH = 0.18f
+private const val LYRIC_MAX_BLUR_DP = 7f
+private const val LYRIC_BLUR_BASE_DP = 0.35f
+private const val LYRIC_SETTLE_DP = 5f
+
 /**
- * 当前行的聚焦弹簧：旧版「当前行弹一下」的回归，幅度收在只音景深的体系里。
- * 目标 1.06 倍（相邻约 0.95），damping 0.5 / stiffness 300 下会先过冲到约 1.08 再落回 1.06。
+ * 分层弹性：新当前行用阻尼 0.58 / 刚度 280，有可见但克制的过冲；
+ * 离开当前行和周围行用阻尼 0.9 / 刚度 240，稳稳落位，不再所有行一起做同一种低阻尼弹跳。
  */
-private val LyricFocusSpring = spring(
-    dampingRatio = 0.5f,
-    stiffness = 300f,
+private val LyricEnterSpring = spring<Float>(
+    dampingRatio = 0.58f,
+    stiffness = 280f,
+    visibilityThreshold = 0.001f,
+)
+private val LyricLeaveSpring = spring<Float>(
+    dampingRatio = 0.90f,
+    stiffness = 240f,
     visibilityThreshold = 0.001f,
 )
 
-/** 与参考实现一致的远近衰减：相邻行约 0.95，第三行约 0.90，五条以外趋于 0.86。 */
+/** 只作用于当前行文本的轻量回稳：相邻单步换行时反向滞后 5dp 再弹回，不再移动整列歌词。 */
+private val LyricSettleSpring = spring<Float>(
+    dampingRatio = 0.66f,
+    stiffness = 320f,
+    visibilityThreshold = 0.01f,
+)
+
+private val LyricIndicatorSpring = spring<Float>(
+    dampingRatio = 0.68f,
+    stiffness = 280f,
+    visibilityThreshold = 0.001f,
+)
+
+private fun lyricTextStyle(active: Boolean) = TextStyle(
+    fontSize = LYRIC_FONT_SP.sp,
+    lineHeight = LYRIC_LINE_HEIGHT_SP.sp,
+    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+    textAlign = TextAlign.Center,
+    letterSpacing = 0.5.sp,
+)
+
+/** 只音式的远近权重：相邻约 0.95，第三条约 0.90，更远迅速趋于 0。 */
 private fun lyricDepthWeight(distance: Int): Float {
     if (distance > 8) return 0f
     val d = distance.toFloat()
@@ -235,7 +278,7 @@ private fun lyricStaggerMs(distance: Int): Int {
  * 4. 信息区：歌名 / 歌手（点歌手进主页）+ 音质胶囊 + 右侧快速收藏；
  * 5. 迷你歌词卡：主题色短竖条 + 单行歌词（KRC 逐字扫色）+ 上滑展开；
  * 6. 底部一体化玻璃控制台：可选实时频谱 + 进度条（点按/拖动定位）+ 顺序/上一首/播放/下一首/倍速 + 评论/音效/音量/分享/队列；
- * 7. 全屏歌词层：流体封面背景 + 封面缩略图顶栏 + 居中歌词（逐行错峰模糊 / 透明度、当前行弹簧放大、换行橡皮筋回弹与逐字扫色）
+ * 7. 全屏歌词层：流体封面背景 + 封面缩略图顶栏 + 居中歌词（20sp 大字号、按距离缩放 / 模糊、当前行局部回稳、进入 / 离开分层弹簧与逐字扫光）
  *    + 底部进度条与播放/暂停按钮。
  *
  * 颜色全部由 [PlayerPalette] 从主题推导，支持深浅色、8 套主题色、冬日雪顶与两种玻璃质感。
@@ -2579,10 +2622,35 @@ private fun ImmersiveLyricList(
 ) {
     BoxWithConstraints(modifier = modifier) {
         val listState = rememberLazyListState()
-        // 阅读锚点：让当前行的**中心**落在列表区约 40% 高度处（上方留给已唱歌词、下方留给副歌预告），
-        // 锚点处上下各留半行高度，使 scrollToItem(…, scrollOffset = 0) 正好把当前行摆到锚点
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        // 阅读锚点：让当前行的**中心**落在列表区约 40% 高度处（上方留给已唱歌词、下方留给副歌预告）。
         val anchor = maxHeight * 0.40f
-        val halfLine = 28.dp
+        // 当前行可能折行：用与 PlayerLyricLine 相同的字号 / 字重 / 行高先量出实际高度，
+        // 再按半行高设置上下 padding，让折行后的当前行中心仍精确落在锚点上。
+        val activeLineIndex = if (currentIndex in lines.indices) currentIndex else 0
+        val activeTextStyle = remember { lyricTextStyle(active = true) }
+        val textWidthPx = with(density) {
+            (maxWidth - 12.dp).coerceAtLeast(1.dp).roundToPx()
+        }
+        val activeTextHeightPx = remember(activeLineIndex, lines, textWidthPx) {
+            val line = lines.getOrNull(activeLineIndex)
+            if (line == null) {
+                0
+            } else {
+                measurer.measure(
+                    text = AnnotatedString(line.text),
+                    style = activeTextStyle,
+                    overflow = TextOverflow.Visible,
+                    softWrap = true,
+                    maxLines = Int.MAX_VALUE,
+                    constraints = Constraints(maxWidth = textWidthPx),
+                ).size.height
+            }
+        }
+        val halfLine = with(density) {
+            ((activeTextHeightPx + LYRIC_ITEM_VPAD_DP.dp.toPx() * 2f) / 2f).toDp()
+        }
         val topPad = (anchor - halfLine).coerceAtLeast(0.dp)
         val bottomPad = (maxHeight - anchor - halfLine).coerceAtLeast(0.dp)
         val edgeFade = 46.dp
@@ -2602,36 +2670,41 @@ private fun ImmersiveLyricList(
             }
         }
 
-        // 换行：滚动把当前行送到阅读锚点，同时整列沿行进方向被「拽」出一小段再由低阻尼弹簧拉回（橡皮筋）。
-        // 每行的缩放 / 模糊 / 透明度另由 PlayerLyricLine 的错峰景深与弹簧接管。
-        val rubber = remember { Animatable(0f) }
-        val bouncePx = with(LocalDensity.current) { 22.dp.toPx() }
-        var lastIndex by remember { mutableIntStateOf(currentIndex) }
+        // 换行：滚动把当前行送到阅读锚点；不再对整列做固定 22dp 的橡皮筋拉动。
+        // 只给「当前行文本」一个 5dp、只对相邻单步换行生效的局部回稳；大跨度 seek / 换歌不触发。
+        val settle = remember { Animatable(0f) }
+        val settlePx = with(LocalDensity.current) { LYRIC_SETTLE_DP.dp.toPx() }
+        val initialIndex = if (currentIndex in lines.indices) currentIndex else 0
+        var lastIndex by remember { mutableIntStateOf(initialIndex) }
+        var lastSettleAtNanos by remember { mutableLongStateOf(0L) }
         var lastLines by remember { mutableStateOf(lines) }
-        LaunchedEffect(currentIndex, lines) {
+        LaunchedEffect(currentIndex, lines, topPad) {
             if (lines.isEmpty()) return@LaunchedEffect
             val target = if (currentIndex in lines.indices) currentIndex else 0
             val sameSong = lines === lastLines
             val prev = lastIndex
             lastLines = lines
             lastIndex = target
-            if (sameSong && target != prev) {
+            if (isPlaying && sameSong && abs(target - prev) == 1) {
                 val dir = if (target > prev) 1f else -1f
-                // 滚动与拽出同时开始：滚动到位时橡皮筋正好弹回
-                launch { listState.animateScrollToItem(index = target, scrollOffset = 0) }
-                rubber.snapTo(dir * bouncePx)
-                rubber.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = 0.24f,
-                        stiffness = 240f,
-                        visibilityThreshold = 0.5f,
-                    ),
-                )
+                // 连续快速切行时逐次减弱（太快时几乎只剩一点余韵），避免每行都做同一幅度的弹跳；
+                // 向前播放比回退稍明显，长时间停在同一行后再次换行恢复完整幅度。
+                val now = System.nanoTime()
+                val gapMs = (now - lastSettleAtNanos) / 1_000_000L
+                lastSettleAtNanos = now
+                val continuity = when {
+                    gapMs in 0L..220L -> 0.35f
+                    gapMs in 221L..700L -> 0.65f
+                    else -> 1f
+                }
+                val direction = if (dir > 0f) 1f else 0.7f
+                settle.snapTo(dir * settlePx * continuity * direction)
+                launch { settle.animateTo(0f, LyricSettleSpring) }
             } else {
-                // contentPadding.top 已经把锚点让出来了，偏移量用 0 就能让当前行落在阅读锚点上
-                listState.animateScrollToItem(index = target, scrollOffset = 0)
+                settle.snapTo(0f)
             }
+            // contentPadding.top 已经把当前行中心让到锚点；偏移量用 0 就能让当前行落在阅读锚点上
+            listState.animateScrollToItem(index = target, scrollOffset = 0)
         }
 
         // 当前行背后的主题色柔光：播放时缓慢呼吸，暂停时安静下来
@@ -2673,8 +2746,6 @@ private fun ImmersiveLyricList(
                 .fillMaxSize()
                 .graphicsLayer {
                     compositingStrategy = CompositingStrategy.Offscreen
-                    // 橡皮筋：换行时整列先被拽出再弹回（见上面的 rubber）
-                    translationY = rubber.value
                 }
                 .drawWithContent {
                     drawContent()
@@ -2701,6 +2772,7 @@ private fun ImmersiveLyricList(
                     active = i == currentIndex,
                     distance = distance,
                     positionMs = if (i == currentIndex) smoothPos else positionMs,
+                    settle = settle,
                     p = p,
                     onSeek = onSeek,
                     modifier = Modifier.fillMaxWidth(),
@@ -2712,13 +2784,13 @@ private fun ImmersiveLyricList(
 
 /**
  * 全屏歌词单行：
- * - 参考只音 AppLyricView 的逐行景深：按与当前行的距离计算 scale / blur / alpha，
- *   模糊 230ms、透明度 520ms，统一 [LyricMotionEasing]，并按距离错峰 0–140ms；
- *   当前行 1.06 倍、零模糊、完全不透明；相邻行约 0.95 倍 / 1.6dp 模糊 / 0.76 透明度，越远越小越模糊；
- * - 缩放不走 tween 而走低阻尼弹簧（[LyricFocusSpring]）：换行时当前行先弹到约 1.08 倍再落回，
- *   旧行与周围行轻微反向回弹；全屏歌词首次出现时当前行也会从 0.94 倍弹入，
- *   在保留只音景深的同时找回「弹簧放大」的手感；
- * - 当前行下方有一条主题色渐变短指示条；KRC 逐字行用主题色渐变从左到右扫色（未唱部分淡墨色）；
+ * - 20sp / 36sp 行高（旧版 18sp / 32sp），当前行字重 SemiBold、其余 Medium；
+ * - 层次由距离决定：当前行 1.06 倍、零模糊、完全不透明；相邻行约 0.97 倍 / 1dp 模糊 / 0.78 透明度，
+ *   第三行约 0.93 倍 / 4.6dp / 0.69，五条以外收缩到 0.90 倍、最多约 7dp 模糊、0.62 透明度；
+ * - 缩放不再是所有行共用的低阻尼弹簧：进入当前行用 [LyricEnterSpring]（0.58 / 280，有克制过冲），
+ *   离开当前行与周围行用 [LyricLeaveSpring]（0.9 / 240，稳稳落位），并保留 0–140ms 错峰；
+ * - 当前行文本还会随单步换行做 5dp 的局部回稳（[LyricSettleSpring]），但整列歌词不再一起上下弹跳；
+ * - 当前行下方有一条主题色渐变短指示条；KRC 逐字行用主题色渐变从左到右柔和扫色（未唱部分淡墨色）；
  * - 点按任意一行可直接跳转到该行时间。
  */
 @Composable
@@ -2727,42 +2799,40 @@ private fun PlayerLyricLine(
     active: Boolean,
     distance: Int,
     positionMs: Long,
+    settle: Animatable<Float, *>,
     p: PlayerPalette,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val textStyle = TextStyle(
-        fontSize = 18.sp,
-        lineHeight = 32.sp,
-        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-        textAlign = TextAlign.Center,
-        letterSpacing = 0.6.sp,
-    )
+    val textStyle = lyricTextStyle(active)
     // 只音式逐行景深：距离越远，缩放越小、模糊越强（高斯衰减 exp(-d²/9.68)）
     val depth = lyricDepthWeight(distance)
     val stagger = lyricStaggerMs(distance)
-    // 缩放用 Animatable + 延迟再启动，既保留只音的 0–140ms 错峰，又让当前行有可见的弹簧过冲
-    val targetScale = if (active) 1.06f else 0.86f + 0.10f * depth
+    // 进入 / 离开用不同弹簧：新当前行有克制的过冲，其余行稳稳落位；延迟仍按距离错峰。
+    val targetScale = if (active) LYRIC_ACTIVE_SCALE else LYRIC_INACTIVE_SCALE_FLOOR + LYRIC_INACTIVE_SCALE_DEPTH * depth
     // 当前行首次进入组合（打开全屏歌词 / 滚动回到当前行）时从 0.94 弹到 1.06；普通行直接落在目标值
     val scale = remember { Animatable(if (active) 0.94f else targetScale) }
-    LaunchedEffect(targetScale, stagger) {
+    LaunchedEffect(targetScale, stagger, active) {
         if (stagger > 0) delay(stagger.toLong())
-        scale.animateTo(targetScale, LyricFocusSpring)
+        scale.animateTo(
+            targetValue = targetScale,
+            animationSpec = if (active) LyricEnterSpring else LyricLeaveSpring,
+        )
     }
     // 模糊在原实现里只跑一半时长（460 / 2 = 230ms），先于缩放收干净，换行更利落
     val blurDp by animateFloatAsState(
-        targetValue = if (active) 0f else (1f - depth) * 12f + 0.4f,
+        targetValue = if (active) 0f else (1f - depth) * LYRIC_MAX_BLUR_DP + LYRIC_BLUR_BASE_DP,
         animationSpec = tween(LYRIC_DEPTH_MS / 2, delayMillis = stagger, easing = LyricMotionEasing),
         label = "lyric-blur",
     )
     val alpha by animateFloatAsState(
-        targetValue = if (active) 1f else 0.76f,
-        animationSpec = tween(LYRIC_ALPHA_MS, easing = LyricMotionEasing),
+        targetValue = if (active) 1f else LYRIC_INACTIVE_ALPHA_FLOOR + LYRIC_INACTIVE_ALPHA_DEPTH * depth,
+        animationSpec = tween(LYRIC_ALPHA_MS, delayMillis = stagger, easing = LyricMotionEasing),
         label = "lyric-alpha",
     )
     val activePresence by animateFloatAsState(
         targetValue = if (active) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 300f, visibilityThreshold = 0.001f),
+        animationSpec = LyricIndicatorSpring,
         label = "lyric-active-presence",
     )
     val shape = RoundedCornerShape(16.dp)
@@ -2781,6 +2851,8 @@ private fun PlayerLyricLine(
             scaleX = scale.value
             scaleY = scale.value
             this.alpha = alpha
+            // 只有当前行在单步换行时做一个 5dp 的局部回稳，旧当前行和其他行完全不动
+            translationY = if (active) settle.value else 0f
             transformOrigin = TransformOrigin(0.5f, 0.5f)
             // Android 12 起用 BlurEffect 做真实高斯模糊；半径量化到 0.25dp，减少无意义的图层重建
             renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurDp > 0.08f) {
@@ -2795,7 +2867,7 @@ private fun PlayerLyricLine(
             Box(modifier = Modifier.padding(vertical = 10.dp).then(layer)) {
                 Text(
                     text = line.text,
-                    color = p.ink.copy(alpha = 0.32f),
+                    color = p.ink.copy(alpha = LYRIC_ACTIVE_BASE_ALPHA),
                     style = textStyle,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -2806,9 +2878,25 @@ private fun PlayerLyricLine(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
+                        // 柔和扫光边缘：亮部前沿带 18dp 渐隐，不再用硬 clipRect 切出一个生硬的分界。
+                        // Offscreen 只包住这一层渐变文字，DstIn 遮罩不会影响底下的淡墨色全文。
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .drawWithContent {
-                            val w = size.width * progress.coerceIn(0f, 1f)
-                            if (w > 0f) clipRect(right = w) { this@drawWithContent.drawContent() }
+                            drawContent()
+                            val w = size.width.coerceAtLeast(1f)
+                            val edge = 18.dp.toPx().coerceAtMost(w * 0.40f)
+                            val front = (w + edge) * progress.coerceIn(0f, 1f)
+                            val fadeStart = ((front - edge) / w).coerceIn(0f, 1f)
+                            val fadeEnd = (front / w).coerceIn(0f, 1f)
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    0f to Color.Black,
+                                    fadeStart to Color.Black,
+                                    fadeEnd to Color.Transparent,
+                                    1f to Color.Transparent,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
                         },
                 )
             }
