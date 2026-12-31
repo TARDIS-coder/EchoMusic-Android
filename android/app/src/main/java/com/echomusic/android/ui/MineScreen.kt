@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -65,7 +66,7 @@ import coil.compose.AsyncImage
  * 「我的」页：按参考设计（我的页面.html）用 Compose 原生重绘 ——
  * 玻璃顶栏（扳手=设置）→ 资料卡（背景条 + 悬挂头像 + 听歌时长 + VIP 徽标 + 登录行）→
  * 最近播放卡（点击进入「最近播放」二级页）+ 状态卡（登录/会员状态 + 听歌时长统计开关）→ 听歌时长柱状图 →
- * 横向功能卡（音乐云盘）→ 细条列表（导入外部歌单 / 关于此软件 / 支持我们）。
+ * 横向功能卡（音乐云盘）→ 细条列表（本地歌曲 / 导入外部歌单 / 关于此软件 / 支持我们）。
  * 我的收藏 / 我的歌单已移到「收藏」页（[FavoritesScreen] 的分段），播放历史移到了 [RecentPlayScreen]。
  */
 @Composable
@@ -75,6 +76,7 @@ fun MineScreen(
     onOpenRecent: () -> Unit,
     onOpenSettings: () -> Unit = {},
     onOpenImport: () -> Unit = {},
+    onOpenLocal: () -> Unit = {},
     onOpenCloud: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
@@ -126,6 +128,13 @@ fun MineScreen(
                 desc = "我上传到酷狗云盘的音乐（需登录）",
                 action = "查看",
                 onClick = onOpenCloud,
+            )
+        }
+        item {
+            ThinListCard(
+                icon = Icons.Rounded.MusicNote,
+                text = "本地歌曲（导入手机里的音频）",
+                onClick = onOpenLocal,
             )
         }
         item {

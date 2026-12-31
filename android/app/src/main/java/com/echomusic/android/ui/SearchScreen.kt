@@ -339,6 +339,7 @@ private fun SongsResult(
                 index = i + 1,
                 isPlaying = currentId == song.id,
                 isFavorite = favorites.any { it.id == song.id },
+                showCover = true,
                 onClick = { playback.playAll(songs, i) },
                 onFavorite = { playback.toggleFavorite(song) },
             )

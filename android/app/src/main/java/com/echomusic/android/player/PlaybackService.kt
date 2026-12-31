@@ -9,6 +9,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -40,13 +41,21 @@ class PlaybackService : MediaSessionService() {
             .setReadTimeoutMs(20_000)
             .setAllowCrossProtocolRedirects(true)
 
-        val resolver = ResolvingDataSource.Factory(upstream) { dataSpec ->
+        // 2.1.1：上游用 DefaultDataSource —— 解析出的地址既可能是 http(s)（酷狗签名地址），
+        // 也可能是本地歌曲的 content:// / file://，按 scheme 自动分派；ResolvingDataSource 只负责改 URI。
+        val fileSource = DefaultDataSource.Factory(this, upstream)
+        val resolver = ResolvingDataSource.Factory(fileSource) { dataSpec ->
             val id = dataSpec.uri.lastPathSegment
             val song = SongRegistry.get(id) ?: throw IOException("歌曲信息已失效，请重新选择播放")
-            val url = try {
-                runBlocking { app.container.repo.resolveUrl(song, Session.quality) }
-            } catch (e: Exception) {
-                throw IOException(e.message ?: "无法获取播放地址", e)
+            val url = if (song.isLocal) {
+                // 本地导入的歌曲：直接用 SAF 授权的 content:// 地址，不走酷狗接口
+                song.localUri
+            } else {
+                try {
+                    runBlocking { app.container.repo.resolveUrl(song, Session.quality) }
+                } catch (e: Exception) {
+                    throw IOException(e.message ?: "无法获取播放地址", e)
+                }
             }
             dataSpec.withUri(Uri.parse(url))
         }

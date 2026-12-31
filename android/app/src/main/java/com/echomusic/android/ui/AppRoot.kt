@@ -106,6 +106,7 @@ sealed interface Route {
     data object Timeline : Route
     data object Update : Route
     data object Import : Route
+    data object LocalSongs : Route
 }
 
 @Composable
@@ -187,6 +188,7 @@ fun AppRoot() {
                     onOpenPlayer = { push(Route.Player) },
                     onOpenSettings = { push(Route.Settings) },
                     onOpenImport = { push(Route.Import) },
+                    onOpenLocal = { push(Route.LocalSongs) },
                     onOpenArtist = { push(Route.Artist(it)) },
                     onOpenAlbum = { push(Route.Album(it)) },
                     onOpenFm = { push(Route.Fm) },
@@ -209,6 +211,7 @@ fun AppRoot() {
                     onBack = { pop() },
                     onOpenComments = { push(Route.Comments(it)) },
                     onOpenDetail = { push(Route.SongDetail(it)) },
+                    onOpenArtist = { push(Route.Artist(it)) },
                 )
                 is Route.Comments -> CommentsScreen(
                     song = r.song,
@@ -256,6 +259,7 @@ fun AppRoot() {
                     onBack = { pop() },
                     onOpenAbout = { push(Route.About) },
                     onOpenImport = { push(Route.Import) },
+                    onOpenLocal = { push(Route.LocalSongs) },
                     onOpenUpdate = { push(Route.Update) },
                     onOpenTimeline = { push(Route.Timeline) },
                 )
@@ -270,6 +274,10 @@ fun AppRoot() {
                 Route.Update -> UpdateScreen(
                     playback = playback,
                     repo = container.repo,
+                    onBack = { pop() },
+                )
+                Route.LocalSongs -> LocalSongsScreen(
+                    playback = playback,
                     onBack = { pop() },
                 )
                 Route.Import -> ImportScreen(
@@ -309,6 +317,7 @@ private fun MainScaffold(
     onOpenPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenImport: () -> Unit,
+    onOpenLocal: () -> Unit,
     onOpenArtist: (ArtistInfo) -> Unit,
     onOpenAlbum: (AlbumInfo) -> Unit,
     onOpenFm: () -> Unit,
@@ -409,6 +418,7 @@ private fun MainScaffold(
                             onOpenAccount = onOpenAccount,
                                     onOpenSettings = onOpenSettings,
                                     onOpenImport = onOpenImport,
+                                    onOpenLocal = onOpenLocal,
                                     onOpenCloud = onOpenCloud,
                                     onOpenAbout = onOpenAbout,
                                 )

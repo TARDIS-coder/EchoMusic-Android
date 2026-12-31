@@ -61,6 +61,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenImport: () -> Unit,
+    onOpenLocal: () -> Unit = {},
     onOpenUpdate: () -> Unit = {},
     onOpenTimeline: () -> Unit = {},
 ) {
@@ -179,6 +180,12 @@ fun SettingsScreen(
 
                         SettingsCategory.Content -> {
                             SettingsCard {
+                                SettingRow(
+                                    title = "本地歌曲",
+                                    subtitle = "导入手机里的音频文件，离线播放",
+                                    onClick = onOpenLocal,
+                                    showChevron = true,
+                                )
                                 SettingRow(
                                     title = "导入外部歌单",
                                     subtitle = "网易云音乐 / QQ音乐 / 酷狗",

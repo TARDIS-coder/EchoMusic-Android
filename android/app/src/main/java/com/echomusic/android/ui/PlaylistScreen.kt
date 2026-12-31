@@ -243,6 +243,7 @@ fun PlaylistScreen(
                                 index = i + 1,
                                 isPlaying = playerState.current?.id == song.id,
                                 isFavorite = favorites.any { it.id == song.id },
+                                showCover = true,
                                 onClick = { playback.playAll(shown, i, sourceKey) },
                                 onFavorite = { playback.toggleFavorite(song) },
                                 onRemove = if (source is PlaylistSource.UserList &&

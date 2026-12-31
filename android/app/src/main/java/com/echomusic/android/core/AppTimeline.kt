@@ -35,7 +35,7 @@ data class TimelineEntry(
 /**
  * Frostune（原 EchoMusic Android / EchoMusic-Android）历代版本的软件时间线，按版本从新到旧排列。
  *
- * 覆盖 1.0.0 → 2.1.0 共 28 个版本：既包含只在本地发布过、GitHub 上没有 Release 的内部版本
+ * 覆盖 1.0.0 → 2.1.1 共 29 个版本：既包含只在本地发布过、GitHub 上没有 Release 的内部版本
  * （1.0.0 ~ 1.17.0 之间的版本，只在本机 `dist/` 留存 debug 包），也包含 GitHub 上发布过的版本
  * （1.18.0 起，带 Release 资产，可在时间线里直接下载体验）。
  *
@@ -45,6 +45,21 @@ object AppTimeline {
 
     /** 版本号 → 记录（从新到旧）。 */
     val entries: List<TimelineEntry> = listOf(
+        TimelineEntry(
+            versionName = "2.1.1",
+            versionCode = 33,
+            date = "2026-12-31",
+            title = "启动动画 + 本地歌曲 + 播放页重排",
+            highlights = listOf(
+                "全新启动动画：圆环收紧 → 立体轨道彗星弧 → 光点撞向中心 → 冲击波，配色跟随主题，收尾弹出圆形图标",
+                "播放页重排：封面更大更靠上，歌名 / 歌手与迷你歌词上移，点歌手名进歌手主页，去掉底部提示行",
+                "全屏歌词换行加入橡皮筋回弹动画",
+                "搜索与歌单详情列表显示歌曲封面；关于页新增 GitHub 仓库链接",
+                "新增「本地歌曲」：导入手机里的音频文件离线播放",
+            ),
+            releaseTag = "v2.1.1",
+            assetName = "Frostune-2.1.1-release.apk",
+        ),
         TimelineEntry(
             versionName = "2.1.0",
             versionCode = 32,

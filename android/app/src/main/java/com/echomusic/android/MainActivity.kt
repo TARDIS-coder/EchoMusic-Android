@@ -9,15 +9,25 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.ui.AppRoot
+import com.echomusic.android.ui.SplashOverlay
 import com.echomusic.android.ui.theme.EchoTheme
+
+/** 启动动画是否已经播过（进程级，旋转屏幕 / Activity 重建不再重播）。 */
+private var splashShown = false
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,7 +52,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
             EchoTheme(darkTheme = darkTheme, color = themeColor, winter = winter) {
-                AppRoot()
+                // 2.1.1 启动动画：每次冷启动播一次（同进程内旋转屏幕不重播），播完自动淡出露出主界面
+                var splash by remember { mutableStateOf(!splashShown) }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AppRoot()
+                    if (splash) {
+                        SplashOverlay(
+                            onFinished = {
+                                splash = false
+                                splashShown = true
+                            },
+                        )
+                    }
+                }
             }
         }
         requestNotificationPermissionIfNeeded()

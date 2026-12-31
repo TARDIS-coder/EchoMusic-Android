@@ -93,6 +93,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -142,6 +143,7 @@ import com.echomusic.android.EchoApp
 import com.echomusic.android.core.Format
 import com.echomusic.android.core.Share
 import com.echomusic.android.core.ShareText
+import com.echomusic.android.data.ArtistInfo
 import com.echomusic.android.data.LyricBundle
 import com.echomusic.android.data.LyricCandidate
 import com.echomusic.android.data.Quality
@@ -181,14 +183,13 @@ import kotlin.math.sin
  * 1. 背景：不再自铺不透明底，而是给 AppRoot 的统一背景（渐变 + 柔光斑）叠一层半透明竖向蒙层、
  *    四块缓慢漂浮的柔光斑与斜向流光（全部在原绘制阶段读动画值，不触发重组）；
  * 2. 顶栏：收起（下箭头）·「正在播放 · 歌名」· 歌曲详情（ⓘ），两侧是玻璃圆钮；
- * 3. 叠层封面：四张圆角封面卡叠放（后三张取队列里接下来的歌），前卡可点按切下一首、
+ * 3. 叠层封面（2.1.1 起更大更靠上：边长上限 300dp，整体偏上约 30dp，信息区与迷你歌词随之上移）：四张圆角封面卡叠放（后三张取队列里接下来的歌），前卡可点按切下一首、
  *    横向拖动跟手位移并轻微倾斜，松手超过 50dp 判定上一首 / 下一首，换歌时前卡 pop 回弹；
- * 4. 信息区：歌名 / 歌手左对齐，右侧音质玻璃胶囊（点击切换音质）；下方一行迷你歌词（当前行高亮，
+ * 4. 信息区（点歌手名进歌手主页）：歌名 / 歌手左对齐，右侧音质玻璃胶囊（点击切换音质）；下方一行迷你歌词（当前行高亮，
  *    KRC 逐字行按进度扫色，换行时上下滑动；点击展开全屏歌词，无歌词时点击打开歌词选项）；
  * 5. 进度条：自绘 4dp 轨道 + 渐变已播条 + 流光扫过 + 白色圆点（拖动放大），支持点按 / 拖动定位；
  * 6. 工具行：收藏 / 评论 / 音效 / 音量 / 分享 / 队列，每个都是玻璃圆钮；
  * 7. 控制行：播放顺序玻璃胶囊（循环 / 单曲 / 顺序 / 随机 四态合一）/ 上一首 / 圆形渐变主按钮（播放时外圈涟漪）/ 下一首 / 倍速玻璃胶囊；
- * 8. 底部提示：「滑动封面切歌 · 点小歌词看全屏」；
  * 9. 全屏歌词层：对全局背景做大半径模糊 + 透亮渐变 + 漂移主题色柔光的玻璃底（2.0.3 优化），居中歌词列表（当前行放大 1.24 倍
  *    并带主题色下划短条与背光、相邻行逐级变淡、上下边缘渐隐、KRC 逐字渐变扫色、点行可跳转），
  *    顶栏带歌名/歌手与「歌词选项」/收起按钮，底部是极简进度条（可点按 / 拖动定位）。
@@ -202,6 +203,7 @@ fun PlayerScreen(
     onBack: () -> Unit,
     onOpenComments: (Song) -> Unit = {},
     onOpenDetail: (Song) -> Unit = {},
+    onOpenArtist: (ArtistInfo) -> Unit = {},
 ) {
     val repo = (LocalContext.current.applicationContext as EchoApp).container.repo
     val context = LocalContext.current
@@ -237,6 +239,11 @@ fun PlayerScreen(
         lyricError = null
         if (song == null) {
             immersive = false
+            return@LaunchedEffect
+        }
+        if (song.isLocal) {
+            // 本地导入的歌曲没有在线歌词（也没有酷狗 hash），直接当作无歌词，避免白跑一次请求
+            lyricLoading = false
             return@LaunchedEffect
         }
         lyricLoading = true
@@ -315,11 +322,11 @@ fun PlayerScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(top = 2.dp, bottom = 6.dp)
+                            .padding(top = 0.dp, bottom = 40.dp)
                             .pageEnter(1, entered),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val side = minOf(232.dp, maxWidth - 56.dp, maxHeight - 30.dp).coerceAtLeast(120.dp)
+                        val side = minOf(300.dp, maxWidth - 30.dp, maxHeight - 16.dp).coerceAtLeast(120.dp)
                         val behind = remember(queue, song.id) {
                             val index = queue.indexOfFirst { it.id == song.id }
                             if (index < 0 || queue.size <= 1) {
@@ -344,6 +351,7 @@ fun PlayerScreen(
                         quality = quality,
                         p = p,
                         onQuality = { playback.cycleQuality() },
+                        onArtist = onOpenArtist,
                         modifier = Modifier.pageEnter(2, entered),
                     )
                     Spacer(Modifier.height(7.dp))
@@ -357,6 +365,8 @@ fun PlayerScreen(
                         onOpenOptions = { showLyricsSheet = true },
                         modifier = Modifier.pageEnter(3, entered),
                     )
+                    // 2.1.1：歌词下方多留 22dp，信息区与迷你歌词整体上移（封面区随之变矮）
+                    Spacer(Modifier.height(22.dp))
 
                     val notice = state.error ?: lyricError
                     if (notice != null) {
@@ -412,14 +422,7 @@ fun PlayerScreen(
                         playback = playback,
                         modifier = Modifier.pageEnter(6, entered),
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "滑动封面切歌 · 点小歌词看全屏",
-                        style = TextStyle(fontSize = 9.sp, color = p.ink3.copy(alpha = 0.75f), letterSpacing = 1.sp),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().pageEnter(7, entered),
-                    )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(10.dp))
                 }
             }
         }
@@ -992,6 +995,7 @@ private fun PlayerInfoRow(
     quality: Quality,
     p: PlayerPalette,
     onQuality: () -> Unit,
+    onArtist: (ArtistInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chipShape = RoundedCornerShape(7.dp)
@@ -1023,11 +1027,23 @@ private fun PlayerInfoRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(3.dp))
+                // 2.1.1：点歌手名进歌手主页（有歌手 id 才可点；左侧 -6dp 抵消点击区的内边距，文字位置不变）
+                val singerId = s.singerId.toLongOrNull() ?: 0L
+                val singerName = s.singer.ifBlank { "未知歌手" }
                 Text(
-                    text = s.singer.ifBlank { "未知歌手" },
+                    text = singerName,
                     style = TextStyle(fontSize = 12.5.sp, color = p.ink2, letterSpacing = 0.6.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = if (singerId > 0L) {
+                        Modifier
+                            .offset(x = (-6).dp)
+                            .clip(RoundedCornerShape(50))
+                            .clickable { onArtist(ArtistInfo(authorId = singerId, name = singerName)) }
+                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                    } else {
+                        Modifier
+                    },
                 )
             }
         }
@@ -1849,11 +1865,36 @@ private fun ImmersiveLyricList(
             }
         }
 
+        // 2.1.1：歌词切换的橡皮筋动画——换行时整列歌词先沿滚动方向被「拽」出一段，再被弹簧拉回，
+        // 低阻尼会让它反向过冲再回正，像橡皮筋弹回；两行快切时重新起跳，不会卡住
+        val rubber = remember { Animatable(0f) }
+        val bouncePx = with(LocalDensity.current) { 26.dp.toPx() }
+        var lastIndex by remember { mutableIntStateOf(currentIndex) }
+        var lastLines by remember { mutableStateOf(lines) }
         LaunchedEffect(currentIndex, lines) {
             if (lines.isEmpty()) return@LaunchedEffect
             val target = if (currentIndex in lines.indices) currentIndex else 0
-            // contentPadding.top 已经把锚点让出来了，偏移量用 0 就能让当前行落在阅读锚点上
-            listState.animateScrollToItem(index = target, scrollOffset = 0)
+            val sameSong = lines === lastLines
+            val prev = lastIndex
+            lastLines = lines
+            lastIndex = target
+            if (sameSong && target != prev) {
+                val dir = if (target > prev) 1f else -1f
+                // 滚动与拽出同时开始：滚动到位时橡皮筋正好弹回
+                launch { listState.animateScrollToItem(index = target, scrollOffset = 0) }
+                rubber.snapTo(dir * bouncePx)
+                rubber.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = 0.24f,
+                        stiffness = 240f,
+                        visibilityThreshold = 0.5f,
+                    ),
+                )
+            } else {
+                // contentPadding.top 已经把锚点让出来了，偏移量用 0 就能让当前行落在阅读锚点上
+                listState.animateScrollToItem(index = target, scrollOffset = 0)
+            }
         }
 
         // 当前行背后的主题色柔光：播放时缓慢呼吸，暂停时安静下来
@@ -1892,7 +1933,11 @@ private fun ImmersiveLyricList(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                    // 橡皮筋：换行时整列先被拽出再弹回（见上面的 rubber）
+                    translationY = rubber.value
+                }
                 .drawWithContent {
                     drawContent()
                     // 上下边缘渐隐：滚出阅读区的行溶进磨砂背景里
@@ -1950,9 +1995,10 @@ private fun PlayerLyricLine(
         textAlign = TextAlign.Center,
         letterSpacing = 0.6.sp,
     )
+    // 2.1.1：放大改用低阻尼弹簧（0.8 → 0.42，刚度 260 → 320），换行时当前行会明显冲过头再落回
     val activeK by animateFloatAsState(
         targetValue = if (active) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 260f),
+        animationSpec = spring(dampingRatio = 0.42f, stiffness = 320f),
         label = "lyric-active",
     )
     val alpha by animateFloatAsState(

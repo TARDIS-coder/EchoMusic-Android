@@ -158,6 +158,8 @@ fun SongRow(
     index: Int? = null,
     isPlaying: Boolean = false,
     isFavorite: Boolean = false,
+    // 2.1.1：显示 44dp 歌曲封面（搜索 / 歌单详情列表开启；其它列表保持序号列）
+    showCover: Boolean = false,
     onClick: () -> Unit,
     onFavorite: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
@@ -173,20 +175,45 @@ fun SongRow(
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.width(30.dp), contentAlignment = Alignment.Center) {
-            if (isPlaying) {
-                Icon(
-                    Icons.Rounded.GraphicEq,
-                    contentDescription = "正在播放",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-            } else if (index != null) {
-                Text(
-                    text = index.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        if (showCover) {
+            val coverShape = RoundedCornerShape(12.dp)
+            Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                CoverImage(url = song.coverUrl, modifier = Modifier.fillMaxSize(), shape = coverShape)
+                if (isPlaying) {
+                    // 正在播放：封面上压一层暗色 + 主题色频谱图标
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(coverShape)
+                            .background(Color.Black.copy(alpha = 0.42f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.GraphicEq,
+                            contentDescription = "正在播放",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+        } else {
+            Box(modifier = Modifier.width(30.dp), contentAlignment = Alignment.Center) {
+                if (isPlaying) {
+                    Icon(
+                        Icons.Rounded.GraphicEq,
+                        contentDescription = "正在播放",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                } else if (index != null) {
+                    Text(
+                        text = index.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         Column(modifier = Modifier.weight(1f)) {

@@ -1,5 +1,8 @@
 package com.echomusic.android.ui
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -17,7 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +58,9 @@ import kotlinx.coroutines.delay
  * 关于页的图标动画要等整页停稳才启动，否则图标会跟着整页位移，看起来不在屏幕正中。
  */
 private const val PAGE_ENTER_SETTLE_MS = 320L
+
+/** 项目仓库地址（关于页「项目地址」卡片里点击打开浏览器）。 */
+private const val GITHUB_URL = "https://github.com/TARDIS-coder/Frostune"
 
 /**
  * 关于页：应用信息、来源致谢、开源组件与免责声明。
@@ -76,6 +86,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
     val measured = stageCenter != null && iconCenter != null
     // 图标从布局位置平移到屏幕正中央所需的位移
     val delta = if (measured) stageCenter!! - iconCenter!! else Offset.Zero
+    val context = LocalContext.current
 
     LaunchedEffect(measured) {
         if (!measured) return@LaunchedEffect
@@ -190,13 +201,23 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                 )
                 Spacer(Modifier.height(22.dp))
 
-                AboutCard("灵感与来源", modifier = Modifier.enterAnimation(5, ready = arrived)) {
+                // 2.1.1：项目地址（GitHub 链接，点击用浏览器打开）
+                AboutCard("项目地址", modifier = Modifier.enterAnimation(5, ready = arrived)) {
+                    AboutLink(
+                        label = "GitHub 仓库",
+                        value = "TARDIS-coder/Frostune",
+                        onClick = { openInBrowser(context, GITHUB_URL) },
+                    )
+                    AboutLine("开源协议", "GPL-3.0")
+                }
+                Spacer(Modifier.height(14.dp))
+                AboutCard("灵感与来源", modifier = Modifier.enterAnimation(6, ready = arrived)) {
                     AboutLine("EchoMusic 桌面端", "hoowhoami/EchoMusic · GPL-3.0")
                     AboutLine("接口协议参考", "MakcRe/KuGouMusicApi · MIT")
                     AboutLine("播放内核", "AndroidX Media3 / ExoPlayer")
                 }
                 Spacer(Modifier.height(14.dp))
-                AboutCard("开源组件", modifier = Modifier.enterAnimation(6, ready = arrived)) {
+                AboutCard("开源组件", modifier = Modifier.enterAnimation(7, ready = arrived)) {
                     AboutLine("界面", "Jetpack Compose · Material 3")
                     AboutLine("液态玻璃", "Kyant0/AndroidLiquidGlass · Apache-2.0")
                     AboutLine("网络", "OkHttp · org.json")
@@ -204,7 +225,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                     AboutLine("测试", "JUnit 4")
                 }
                 Spacer(Modifier.height(14.dp))
-                AboutCard("免责声明", modifier = Modifier.enterAnimation(7, ready = arrived)) {
+                AboutCard("免责声明", modifier = Modifier.enterAnimation(8, ready = arrived)) {
                     Text(
                         text = "Frostune 是非官方的个人学习项目，与酷狗音乐官方无任何关联。" +
                             "所有歌曲、歌词、评论等内容与版权均归酷狗音乐及其权利人所有，本应用不存储、不传播任何音频文件，" +
@@ -218,7 +239,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                     text = "Made with ♥ for music",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.enterAnimation(8, ready = arrived),
+                    modifier = Modifier.enterAnimation(9, ready = arrived),
                 )
                 Spacer(Modifier.height(28.dp))
             }
@@ -261,6 +282,48 @@ private fun AboutCard(title: String, modifier: Modifier = Modifier, content: @Co
         )
         Spacer(Modifier.height(8.dp))
         content()
+    }
+}
+
+/** 打开外部浏览器（没装浏览器时静默忽略，不让关于页崩掉）。 */
+private fun openInBrowser(context: Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+}
+
+/** 可点击的一行：右侧值用主题色 + 箭头，点击执行 [onClick]。 */
+@Composable
+private fun AboutLink(label: String, value: String, onClick: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .focusRing(RoundedCornerShape(10.dp))
+                .clickable(onClick = onClick)
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
     }
 }
 

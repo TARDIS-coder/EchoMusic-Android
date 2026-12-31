@@ -35,7 +35,12 @@ data class Song(
     val fileId: Long = 0L,
     /** 是否来自音乐云盘（播放地址走云盘接口）。 */
     val isCloud: Boolean = false,
+    /** 本地歌曲的文件 URI（content://…，SAF 授权）；非空表示本地导入的音频。 */
+    val localUri: String = "",
 ) {
+    /** 是否为本机导入的本地歌曲（直接播 localUri，不走酷狗接口）。 */
+    val isLocal: Boolean get() = localUri.isNotEmpty()
+
     /** 酷狗图片地址中的 {size} 占位符替换为实际尺寸。 */
     val coverUrl: String get() = if (cover.isEmpty()) "" else cover.replace("{size}", "480")
 
@@ -67,6 +72,7 @@ data class Song(
         put("payType", payType)
         put("fileId", fileId)
         put("isCloud", isCloud)
+        put("localUri", localUri)
     }
 
     companion object {
@@ -94,6 +100,7 @@ data class Song(
                 payType = o.optInt("payType"),
                 fileId = o.optLong("fileId"),
                 isCloud = o.optBoolean("isCloud", false),
+                localUri = o.optString("localUri"),
             )
         }
 
