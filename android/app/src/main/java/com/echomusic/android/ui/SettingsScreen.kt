@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.imageLoader
 import com.echomusic.android.BuildConfig
+import com.echomusic.android.R
 import com.echomusic.android.core.Format
 import com.echomusic.android.data.DataExporter
 import com.echomusic.android.data.AppTheme
@@ -49,11 +50,13 @@ import com.echomusic.android.data.ThemeMode
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.AnimeQuoteCard
 import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.GlassSegmentedTabs
 import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.theme.LocalWinter
+import com.echomusic.android.ui.theme.LocalAnime
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInHorizontally
@@ -116,6 +119,15 @@ fun SettingsScreen(
         ) {
             // 悬浮玻璃顶栏让位
             Spacer(Modifier.height(LocalPageTopInset.current))
+
+            if (LocalAnime.current) {
+                AnimeQuoteCard(
+                    art = R.drawable.anime_grey_white_dress,
+                    quote = "挑一盏喜欢的颜色，把这里布置成你的日和。",
+                    speaker = "白猫日和 · 设置",
+                )
+                Spacer(Modifier.height(12.dp))
+            }
 
             // 分类切换：播放 / 外观 / 内容 / 账号 / 关于
             GlassSegmentedTabs(

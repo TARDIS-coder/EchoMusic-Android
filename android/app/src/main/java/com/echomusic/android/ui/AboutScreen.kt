@@ -50,8 +50,12 @@ import com.echomusic.android.R
 import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.GlassPanel
+import com.echomusic.android.ui.components.AnimeArtGalleryRow
+import com.echomusic.android.ui.components.AnimeChapterTitle
+import com.echomusic.android.ui.components.AnimeQuoteCard
 import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.components.focusRing
+import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.theme.glassBackground
 import kotlinx.coroutines.delay
 
@@ -202,6 +206,28 @@ fun AboutScreen(onBack: () -> Unit, onOpenUpdate: () -> Unit = {}) {
                     modifier = Modifier.enterAnimation(4, ready = arrived),
                 )
                 Spacer(Modifier.height(22.dp))
+
+                if (LocalAnime.current) {
+                    AnimeQuoteCard(
+                        art = R.drawable.anime_silver_maid,
+                        quote = "今天也要好好听歌，把喜欢的旋律都收进白猫日和。",
+                        speaker = "白猫日和来信",
+                        modifier = Modifier.enterAnimation(5, ready = arrived),
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    AnimeChapterTitle(
+                        title = "日和插画集",
+                        eyebrow = "ILLUSTRATION GALLERY · 12 PIECES",
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .enterAnimation(5, ready = arrived),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    AnimeArtGalleryRow(
+                        modifier = Modifier.enterAnimation(6, ready = arrived),
+                    )
+                    Spacer(Modifier.height(20.dp))
+                }
 
                 // 2.1.1：项目地址（GitHub 链接，点击用浏览器打开）
                 AboutCard("项目地址", modifier = Modifier.enterAnimation(5, ready = arrived)) {

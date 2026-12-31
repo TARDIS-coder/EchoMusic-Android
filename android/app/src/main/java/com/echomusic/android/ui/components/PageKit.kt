@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatorMutex
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,8 +70,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +81,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.echomusic.android.data.AppStyle
+import com.echomusic.android.R
 import com.echomusic.android.ui.theme.LocalBackdrop
 import com.echomusic.android.ui.theme.AnimeTheme
 import com.echomusic.android.ui.theme.LocalGlassColors
@@ -327,13 +331,17 @@ private fun AnimePageTopBar(
         }
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.Pets,
+                Image(
+                    painter = painterResource(R.drawable.anime_grey_pawpin),
                     contentDescription = null,
-                    tint = AnimeTheme.Blue,
-                    modifier = Modifier.size(14.dp),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(AnimeTheme.BluePale)
+                        .border(1.dp, AnimeTheme.Card, CircleShape),
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
@@ -376,6 +384,8 @@ fun GlassPage(
     backDescription: String = "返回",
     trailing: (@Composable RowScope.() -> Unit)? = null,
     maxWidth: Dp = PAGE_MAX_WIDTH,
+    /** 白猫日和的页面头图；不传时按页面标题自动挑一张角色插画。 */
+    animeHero: Int? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalAnime.current) {
@@ -388,6 +398,7 @@ fun GlassPage(
             backDescription = backDescription,
             trailing = trailing,
             maxWidth = maxWidth,
+            heroArt = animeHero,
             content = content,
         )
         return
@@ -433,6 +444,7 @@ private fun AnimePage(
     backDescription: String,
     trailing: (@Composable RowScope.() -> Unit)?,
     maxWidth: Dp,
+    heroArt: Int?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
@@ -443,21 +455,19 @@ private fun AnimePage(
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(modifier = Modifier.widthIn(max = maxWidth).fillMaxSize()) {
-            AnimePageTopBar(
+            val art = heroArt ?: animePageArt(title)
+            AnimePageHero(
+                art = art,
                 title = title,
-                onBack = onBack,
                 subtitle = subtitle,
+                modifier = Modifier.padding(top = 4.dp),
+                height = 124.dp,
+                onBack = onBack,
                 backIcon = backIcon,
                 backDescription = backDescription,
                 trailing = trailing,
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp)
-                    .height(1.dp)
-                    .background(AnimeTheme.Line.copy(alpha = 0.72f)),
-            )
+            Spacer(Modifier.height(6.dp))
             CompositionLocalProvider(LocalPageTopInset provides 0.dp) {
                 Column(modifier = Modifier.fillMaxSize(), content = content)
             }

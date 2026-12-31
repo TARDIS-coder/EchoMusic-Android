@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.EchoApp
+import com.echomusic.android.R
 import com.echomusic.android.core.Format
 import com.echomusic.android.core.Share
 import com.echomusic.android.core.ShareText
@@ -44,6 +45,7 @@ import com.echomusic.android.data.AlbumInfo
 import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.AnimeQuoteCard
 import com.echomusic.android.ui.components.ErrorBox
 import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.LoadingBox
@@ -51,6 +53,7 @@ import com.echomusic.android.ui.components.SongRow
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.LocalPageTopInset
+import com.echomusic.android.ui.theme.LocalAnime
 import androidx.compose.foundation.shape.CircleShape
 
 /** 专辑页：封面、发行信息、简介与曲目列表。 */
@@ -70,6 +73,7 @@ fun AlbumScreen(
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    val anime = LocalAnime.current
 
     LaunchedEffect(album.albumId, attempt) {
         loading = true
@@ -88,6 +92,7 @@ fun AlbumScreen(
     GlassPage(
         title = "专辑",
         onBack = onBack,
+        animeHero = R.drawable.anime_blue_neko,
         trailing = {
             IconButton(
                 onClick = { Share.shareText(context, ShareText.album(album)) },
@@ -175,6 +180,16 @@ fun AlbumScreen(
                                 Text("播放全部")
                             }
                             Spacer(Modifier.height(10.dp))
+                        }
+                    }
+                    if (anime) {
+                        item(key = "album-anime-quote") {
+                            AnimeQuoteCard(
+                                art = R.drawable.anime_blue_neko,
+                                quote = "整张专辑听完，就像读完一本短短的日记。",
+                                speaker = "白猫日和 · 专辑",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            )
                         }
                     }
                     itemsIndexed(songs, key = { i, s -> "$i-${s.id}" }) { i, song ->

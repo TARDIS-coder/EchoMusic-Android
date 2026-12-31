@@ -1,14 +1,18 @@
 package com.echomusic.android.ui.theme
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -17,8 +21,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import com.echomusic.android.R
 
 /**
  * 「白猫日和」应用主题：一套独立于主题色、界面质感与底栏风格的二次元视觉。
@@ -128,6 +137,30 @@ fun AnimeBackdrop(modifier: Modifier = Modifier) {
             .fillMaxSize()
             .background(Brush.verticalGradient(AnimeTheme.Gradient)),
     ) {
+        // 角色水印：铺在所有页面最底层，给白猫日和一层持续的二次元底片
+        Image(
+            painter = painterResource(R.drawable.anime_grey_full),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .fillMaxHeight(0.62f)
+                .fillMaxWidth(0.72f)
+                .graphicsLayer { alpha = 0.15f },
+        )
+        Image(
+            painter = painterResource(R.drawable.anime_grey_bow),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxHeight(0.30f)
+                .fillMaxWidth(0.44f)
+                .graphicsLayer {
+                    alpha = 0.10f
+                    rotationZ = -8f
+                },
+        )
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -168,6 +201,25 @@ fun AnimeBackdrop(modifier: Modifier = Modifier) {
                 ),
                 radius = short * 0.7f,
                 center = Offset(w * 0.28f, h * 0.95f),
+            )
+            // 飘带：从画面右侧扫过的淡紫 / 淡粉弧线
+            drawArc(
+                color = AnimeTheme.Pink.copy(alpha = 0.12f),
+                startAngle = -40f,
+                sweepAngle = 130f,
+                useCenter = false,
+                topLeft = Offset(w * 0.42f, -h * 0.12f),
+                size = Size(w * 0.95f, w * 0.95f),
+                style = Stroke(width = short * 0.022f),
+            )
+            drawArc(
+                color = AnimeTheme.Blue.copy(alpha = 0.12f),
+                startAngle = 150f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = Offset(-w * 0.42f, h * 0.55f),
+                size = Size(w * 0.9f, w * 0.9f),
+                style = Stroke(width = short * 0.016f),
             )
             // 很淡的点阵：像手帐纸
             val dot = short * 0.0055f

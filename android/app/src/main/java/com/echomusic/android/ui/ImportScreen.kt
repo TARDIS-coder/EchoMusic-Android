@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.echomusic.android.EchoApp
+import com.echomusic.android.R
 import com.echomusic.android.core.Format
 import com.echomusic.android.data.ImportedPlaylist
 import com.echomusic.android.data.LocalPlaylist
@@ -35,10 +36,12 @@ import com.echomusic.android.data.PlaylistImporter
 import com.echomusic.android.data.Session
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassPanel
+import com.echomusic.android.ui.components.AnimeQuoteCard
 import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.GlassTextField
 import com.echomusic.android.ui.components.LocalPageTopInset
+import com.echomusic.android.ui.theme.LocalAnime
 import androidx.compose.foundation.layout.PaddingValues
 
 /** 外部歌单导入页：解析链接 → 酷狗曲库匹配 → 保存为本地歌单。 */
@@ -96,6 +99,14 @@ fun ImportScreen(
                     .padding(horizontal = 16.dp)
                     .padding(top = LocalPageTopInset.current),
             ) {
+                if (LocalAnime.current) {
+                    AnimeQuoteCard(
+                        art = R.drawable.anime_silver_maid,
+                        quote = "把别的平台的歌单带回来，喜欢的声音一首都不想落下。",
+                        speaker = "白猫日和 · 歌单搬家",
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
                 Text(
                     text = "粘贴网易云音乐 / QQ音乐 / 酷狗音乐的歌单分享链接或歌单 ID。" +
                         "应用会读取歌单曲目，在酷狗曲库中匹配后保存为本地歌单（最多 ${PlaylistImporter.MAX_TRACKS} 首）。",

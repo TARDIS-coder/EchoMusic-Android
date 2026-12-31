@@ -37,11 +37,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.echomusic.android.R
 import com.echomusic.android.data.LocalLibrary
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.AnimeQuoteCard
+import com.echomusic.android.ui.components.AnimeSongGrid
 import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.SongRow
+import com.echomusic.android.ui.theme.LocalAnime
 import kotlinx.coroutines.launch
 
 /**
@@ -105,6 +109,14 @@ fun LocalSongsScreen(playback: PlaybackController, onBack: () -> Unit) {
             }
         },
     ) {
+        if (LocalAnime.current) {
+            AnimeQuoteCard(
+                art = R.drawable.anime_grey_pawpin,
+                quote = "手机里的宝藏歌曲，也值得有一个软软的首页。",
+                speaker = "白猫日和 · 本地听歌",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
         if (songs.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
@@ -133,6 +145,43 @@ fun LocalSongsScreen(playback: PlaybackController, onBack: () -> Unit) {
                     }
                 }
             }
+        } else if (LocalAnime.current) {
+            AnimeSongGrid(
+                songs = songs,
+                currentId = playerState.current?.id,
+                favorites = favorites,
+                modifier = Modifier.weight(1f),
+                header = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "共 ${songs.size} 首",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { pick() }) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("导入")
+                        }
+                        TextButton(onClick = { playback.playAll(songs, 0, LOCAL_SOURCE_KEY) }) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("播放全部")
+                        }
+                    }
+                },
+                onClick = { i -> playback.playAll(songs, i, LOCAL_SOURCE_KEY) },
+                onFavorite = { playback.toggleFavorite(it) },
+                onRemove = { song ->
+                    LocalLibrary.remove(context, song)
+                    songs = LocalLibrary.songs(context)
+                    playback.notify("已移除《${song.name}》")
+                },
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

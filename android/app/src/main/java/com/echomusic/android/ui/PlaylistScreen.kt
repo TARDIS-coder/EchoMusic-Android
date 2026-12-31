@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.EchoApp
+import com.echomusic.android.R
 import com.echomusic.android.core.AsyncState
 import com.echomusic.android.core.Format
 import com.echomusic.android.core.PlaylistSongSort
@@ -56,6 +57,7 @@ import com.echomusic.android.data.TrackPage
 import com.echomusic.android.data.storageKey
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.AnimeQuoteCard
 import com.echomusic.android.ui.components.ErrorBox
 import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.GlassSortPill
@@ -73,6 +75,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalAnime
 
 @Composable
 fun PlaylistScreen(
@@ -169,11 +172,13 @@ fun PlaylistScreen(
                 }
             }
     }
+    val anime = LocalAnime.current
 
     GlassPage(
         title = source.title,
         onBack = onBack,
         backIcon = Icons.Rounded.ChevronLeft,
+        animeHero = R.drawable.anime_purple_neko,
         trailing = {
             IconButton(
                 onClick = {
@@ -225,6 +230,16 @@ fun PlaylistScreen(
                                     }
                                 },
                             )
+                        }
+                        if (anime) {
+                            item(key = "playlist-anime-quote") {
+                                AnimeQuoteCard(
+                                    art = R.drawable.anime_purple_neko,
+                                    quote = "把这张歌单当作今天的心情 BGM 吧。",
+                                    speaker = "白猫日和 · 歌单",
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                )
+                            }
                         }
                         if (songs.isNotEmpty()) {
                             item(key = "playlist-sort-row") {

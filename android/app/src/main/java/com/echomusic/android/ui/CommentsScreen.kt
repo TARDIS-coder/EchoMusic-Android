@@ -56,11 +56,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.echomusic.android.EchoApp
+import com.echomusic.android.R
 import com.echomusic.android.core.Format
 import com.echomusic.android.data.Comment
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.Song
 import com.echomusic.android.ui.components.EmptyBox
+import com.echomusic.android.ui.components.AnimeQuoteCard
 import com.echomusic.android.ui.components.ErrorBox
 import com.echomusic.android.ui.components.LoadingBox
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -69,6 +71,8 @@ import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.GlassTextField
 import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.theme.glassBackground
+import com.echomusic.android.ui.theme.AnimeTheme
+import com.echomusic.android.ui.theme.LocalAnime
 
 /** 某条评论展开后的楼中楼状态。 */
 private data class ReplyState(
@@ -84,6 +88,7 @@ private data class ReplyState(
 @Composable
 fun CommentsScreen(song: Song, onBack: () -> Unit) {
     val context = LocalContext.current
+    val anime = LocalAnime.current
     val repo = (context.applicationContext as EchoApp).container.repo
     val session by Session.info.collectAsStateWithLifecycle()
     var comments by remember { mutableStateOf(listOf<Comment>()) }
@@ -249,22 +254,52 @@ fun CommentsScreen(song: Song, onBack: () -> Unit) {
                         bottom = 16.dp,
                     ),
                 ) {
+                    if (anime) {
+                        item(key = "anime-comments-quote") {
+                            AnimeQuoteCard(
+                                art = R.drawable.anime_grey_bow,
+                                quote = "把想说的话写在这里，也许下一个人也在听同一首歌。",
+                                speaker = "白猫日和 · 评论小站",
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
                     items(comments, key = { it.id }) { comment ->
                         val state = replies[comment.id]
-                        CommentItem(
-                            comment = comment,
-                            replyState = state,
-                            onToggleReplies = { toggleReplies(comment) },
-                            onReply = { replyTarget = comment },
-                            onOpenImage = { previewUrl = it },
-                            onLoadMoreReplies = {
-                                loadReplies(comment, (state?.page ?: 0) + 1)
-                            },
-                        )
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
+                        if (LocalAnime.current) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                                    .glassBackground(RoundedCornerShape(20.dp), light = true, elevation = 4.dp),
+                            ) {
+                                CommentItem(
+                                    comment = comment,
+                                    replyState = state,
+                                    onToggleReplies = { toggleReplies(comment) },
+                                    onReply = { replyTarget = comment },
+                                    onOpenImage = { previewUrl = it },
+                                    onLoadMoreReplies = {
+                                        loadReplies(comment, (state?.page ?: 0) + 1)
+                                    },
+                                )
+                            }
+                        } else {
+                            CommentItem(
+                                comment = comment,
+                                replyState = state,
+                                onToggleReplies = { toggleReplies(comment) },
+                                onReply = { replyTarget = comment },
+                                onOpenImage = { previewUrl = it },
+                                onLoadMoreReplies = {
+                                    loadReplies(comment, (state?.page ?: 0) + 1)
+                                },
+                            )
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
                     }
                     item {
                         Box(

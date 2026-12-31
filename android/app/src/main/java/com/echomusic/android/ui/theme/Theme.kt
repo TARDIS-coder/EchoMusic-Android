@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.echomusic.android.data.ThemeColor
@@ -176,6 +177,25 @@ private val EchoTypography = Typography(
     labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium),
 )
 
+/** 白猫日和的排版：标题用衬线体，正文保持无衬线以保证可读性。 */
+private val AnimeTypography = Typography(
+    displayLarge = EchoTypography.displayLarge.copy(fontFamily = FontFamily.Serif),
+    displayMedium = EchoTypography.displayMedium.copy(fontFamily = FontFamily.Serif),
+    displaySmall = EchoTypography.displaySmall.copy(fontFamily = FontFamily.Serif),
+    headlineLarge = EchoTypography.headlineLarge.copy(fontFamily = FontFamily.Serif),
+    headlineMedium = EchoTypography.headlineMedium.copy(fontFamily = FontFamily.Serif),
+    headlineSmall = EchoTypography.headlineSmall.copy(fontFamily = FontFamily.Serif),
+    titleLarge = EchoTypography.titleLarge.copy(fontFamily = FontFamily.Serif),
+    titleMedium = EchoTypography.titleMedium.copy(fontFamily = FontFamily.Serif),
+    titleSmall = EchoTypography.titleSmall.copy(fontFamily = FontFamily.Serif),
+    bodyLarge = EchoTypography.bodyLarge,
+    bodyMedium = EchoTypography.bodyMedium,
+    bodySmall = EchoTypography.bodySmall,
+    labelLarge = EchoTypography.labelLarge,
+    labelMedium = EchoTypography.labelMedium,
+    labelSmall = EchoTypography.labelSmall,
+)
+
 @Composable
 fun EchoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -226,7 +246,7 @@ fun EchoTheme(
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = EchoTypography,
+            typography = if (anime) AnimeTypography else EchoTypography,
             shapes = if (anime) AnimeTheme.shapes else MaterialTheme.shapes,
             content = content,
         )

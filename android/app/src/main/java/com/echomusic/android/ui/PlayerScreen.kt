@@ -130,6 +130,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -2372,6 +2373,10 @@ private fun LyricsBackdrop(
     coverUrl: String?,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalAnime.current) {
+        AnimeLyricsBackdrop(coverUrl = coverUrl, modifier = modifier)
+        return
+    }
     val transition = rememberInfiniteTransition(label = "lyrics-backdrop")
     val b1 = transition.animateFloat(
         0f, 1f,
@@ -2539,6 +2544,118 @@ private fun LyricsBackdrop(
         )
     }
 }
+
+/**
+ * 白猫日和的沉浸歌词背景：
+ * 保留全屏歌词固定的深色底与白 / 灰歌词语义，只把后面的流体封面换成
+ * 深蓝紫夜空 + 缓慢呼吸的透明角色插画 + 星点，保证可读性的同时继续有主题存在感。
+ */
+@Composable
+private fun AnimeLyricsBackdrop(coverUrl: String?, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "anime-lyrics-backdrop")
+    val drift = transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "anime-lyrics-drift",
+    )
+    val twinkle = transition.animateFloat(
+        0.35f, 0.9f,
+        infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Reverse),
+        label = "anime-lyrics-twinkle",
+    )
+    val arts = listOf(
+        R.drawable.anime_purple_neko,
+        R.drawable.anime_blue_neko,
+        R.drawable.anime_silver_maid,
+    )
+    val art = arts[((coverUrl?.hashCode() ?: 0) and 0x7fffffff) % arts.size]
+    Box(
+        modifier = modifier.background(
+            Brush.verticalGradient(
+                listOf(Color(0xFF1A1D33), Color(0xFF262340), Color(0xFF161D2E)),
+            ),
+        ),
+    ) {
+        Image(
+            painter = painterResource(art),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val p = drift.value
+                    alpha = 0.46f + 0.08f * p
+                    scaleX = 1.04f + 0.035f * p
+                    scaleY = 1.04f + 0.035f * p
+                    translationY = (-8.dp.toPx()) + p * 12.dp.toPx()
+                },
+        )
+        // 固定深色幕：保证白 / 灰歌词在任何插画上都清楚
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color(0xE60A0C14),
+                        0.38f to Color(0xB30A0C14),
+                        0.62f to Color(0xA60A0C14),
+                        1f to Color(0xF20A0C14),
+                    ),
+                ),
+        )
+        // 星点与猫爪印装饰（绘制阶段读取动画值，不触发重组）
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val stars = listOf(
+                Triple(0.12f, 0.16f, 0.006f),
+                Triple(0.86f, 0.20f, 0.008f),
+                Triple(0.22f, 0.34f, 0.004f),
+                Triple(0.78f, 0.72f, 0.005f),
+                Triple(0.10f, 0.84f, 0.007f),
+                Triple(0.90f, 0.90f, 0.004f),
+            )
+            val a = twinkle.value
+            stars.forEachIndexed { i, (fx, fy, s) ->
+                drawCircle(
+                    color = if (i % 2 == 0) Color(0xFFFFE6F2).copy(alpha = a) else Color(0xFFD8EEFF).copy(alpha = a * 0.85f),
+                    radius = shortSide(w, h) * s,
+                    center = Offset(w * fx, h * fy),
+                )
+            }
+            // 右上与左下各一枚很淡的爪印
+            val unit = shortSide(w, h) * 0.045f
+            listOf(
+                Triple(0.90f, 0.12f, -18f),
+                Triple(0.07f, 0.90f, 18f),
+            ).forEach { (fx, fy, rot) ->
+                rotate(degrees = rot, pivot = Offset(w * fx, h * fy)) {
+                    val c = Offset(w * fx, h * fy)
+                    drawOval(
+                        color = Color.White.copy(alpha = 0.10f),
+                        topLeft = Offset(c.x - unit * 0.34f, c.y - unit * 0.08f),
+                        size = androidx.compose.ui.geometry.Size(unit * 0.68f, unit * 0.56f),
+                    )
+                    listOf(
+                        Offset(-0.44f, -0.36f),
+                        Offset(-0.16f, -0.58f),
+                        Offset(0.16f, -0.58f),
+                        Offset(0.44f, -0.36f),
+                    ).forEach { (dx, dy) ->
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.10f),
+                            radius = unit * 0.17f,
+                            center = Offset(c.x + dx * unit, c.y + dy * unit),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun shortSide(w: Float, h: Float): Float = minOf(w, h)
 
 /** 全屏歌词页专用的固定样式圆钮（深色底 + 白图标），不跟随主题玻璃材质。 */
 @Composable

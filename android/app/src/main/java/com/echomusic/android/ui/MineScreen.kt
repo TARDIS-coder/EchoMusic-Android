@@ -56,6 +56,8 @@ import com.echomusic.android.data.Session
 import com.echomusic.android.data.SessionInfo
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.AnimeQuoteCard
+import com.echomusic.android.ui.components.AnimeTitleFont
 import com.echomusic.android.ui.components.GlassSceneScaffold
 import com.echomusic.android.ui.components.LocalBottomContentInset
 import com.echomusic.android.ui.components.PlayTriangle
@@ -68,6 +70,7 @@ import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import com.echomusic.android.R
 import com.echomusic.android.ui.theme.LocalAnime
+import com.echomusic.android.ui.theme.AnimeTheme
 
 /**
  * 「我的」页：按参考设计（我的页面.html）用 Compose 原生重绘 ——
@@ -96,6 +99,7 @@ fun MineScreen(
 
     val buckets = remember(listenVersion) { Session.todayBuckets() }
     val todaySeconds = buckets.sum()
+    val anime = LocalAnime.current
 
     GlassSceneScaffold(
         overlay = {
@@ -124,6 +128,15 @@ fun MineScreen(
                 todayMinutes = todaySeconds / 60,
                 onClick = onOpenAccount,
             )
+        }
+        if (anime) {
+            item {
+                AnimeQuoteCard(
+                    art = R.drawable.anime_silver_maid,
+                    quote = "今天的歌单，也要和你一起填满。",
+                    speaker = "白猫日和",
+                )
+            }
         }
         item {
             Row(
@@ -204,9 +217,27 @@ private fun MineTopBar(onSettings: () -> Unit) {
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (LocalAnime.current) {
+            Image(
+                painter = painterResource(R.drawable.anime_grey_pawpin),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(AnimeTheme.Paper),
+            )
+            Spacer(Modifier.width(10.dp))
+        }
         Text(
             text = "我的",
-            style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, color = g.ink),
+            style = TextStyle(
+                fontSize = if (LocalAnime.current) 21.sp else 19.sp,
+                fontFamily = if (LocalAnime.current) AnimeTitleFont else null,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp,
+                color = g.ink,
+            ),
             modifier = Modifier.weight(1f),
         )
         Box(

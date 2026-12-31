@@ -72,6 +72,8 @@ import com.echomusic.android.data.Session
 import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.AnimeChapterTitle
+import com.echomusic.android.ui.components.AnimeSongGrid
 import com.echomusic.android.ui.components.EmptyBox
 import com.echomusic.android.ui.components.ErrorBox
 import com.echomusic.android.ui.components.GlassSceneScaffold
@@ -206,7 +208,15 @@ fun SearchScreen(
     GlassSceneScaffold(
         overlay = {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Text("搜索", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
+                if (LocalAnime.current) {
+                    AnimeChapterTitle(
+                        title = "搜索",
+                        eyebrow = "SEARCH & DISCOVER",
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                } else {
+                    Text("搜索", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
+                }
                 Spacer(Modifier.height(12.dp))
 
                 Row(
@@ -335,6 +345,52 @@ private fun SongsResult(
 ) {
     if (songs.isEmpty()) {
         EmptyBox("没有找到相关歌曲，换个关键词或切换到其他类型试试")
+        return
+    }
+    if (LocalAnime.current) {
+        AnimeSongGrid(
+            songs = songs,
+            currentId = currentId,
+            favorites = favorites,
+            contentPadding = PaddingValues(
+                top = LocalPageTopInset.current,
+                bottom = 24.dp + LocalBottomContentInset.current,
+            ),
+            header = {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "找到 ${songs.size} 首相关歌曲",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { playback.playAll(songs, 0) }) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("播放全部")
+                    }
+                }
+            },
+            footer = {
+                if (hasMore) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (loadingMore) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            TextButton(onClick = onLoadMore) { Text("加载更多歌曲") }
+                        }
+                    }
+                }
+            },
+            onClick = { i -> playback.playAll(songs, i) },
+            onFavorite = { playback.toggleFavorite(it) },
+        )
         return
     }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = LocalPageTopInset.current, bottom = 24.dp + LocalBottomContentInset.current)) {

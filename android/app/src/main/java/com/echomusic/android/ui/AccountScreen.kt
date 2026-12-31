@@ -1,6 +1,7 @@
 package com.echomusic.android.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.echomusic.android.core.Format
+import com.echomusic.android.R
 import com.echomusic.android.data.MusicRepository
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.SessionInfo
@@ -56,6 +59,7 @@ import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalAnime
 import kotlinx.coroutines.launch
 
 /**
@@ -208,6 +212,28 @@ private fun AccountBanner(
                                 Color.Black.copy(alpha = 0.05f),
                                 Color.Transparent,
                                 Color.Black.copy(alpha = 0.62f),
+                            ),
+                        ),
+                    ),
+            )
+        } else if (LocalAnime.current) {
+            Image(
+                painter = painterResource(R.drawable.anime_blue_neko),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.08f),
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.30f),
+                                Color.White.copy(alpha = 0.94f),
                             ),
                         ),
                     ),

@@ -28,15 +28,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.EchoApp
+import com.echomusic.android.R
 import com.echomusic.android.core.Format
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.EmptyBox
+import com.echomusic.android.ui.components.AnimeQuoteCard
+import com.echomusic.android.ui.components.AnimeSongGrid
 import com.echomusic.android.ui.components.ErrorBox
 import com.echomusic.android.ui.components.GlassDialog
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.SongRow
+import com.echomusic.android.ui.theme.LocalAnime
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassPage
@@ -119,6 +123,14 @@ fun CloudScreen(playback: PlaybackController, onBack: () -> Unit) {
         subtitle = if (songs.isEmpty()) "我上传到酷狗云盘的音乐" else "${songs.size} 首",
         onBack = onBack,
     ) {
+            if (LocalAnime.current) {
+                AnimeQuoteCard(
+                    art = R.drawable.anime_blue_neko,
+                    quote = "把喜欢的歌都收进云端，换一台设备也能遇见。",
+                    speaker = "白猫日和 · 音乐云盘",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             when {
                 !session.loggedIn -> EmptyBox("登录酷狗账号后可查看音乐云盘\n（「我的」页面 → 扫码登录）", modifier = Modifier.fillMaxSize())
                 loading -> LoadingBox("正在读取云盘…", modifier = Modifier.fillMaxSize())
@@ -127,7 +139,37 @@ fun CloudScreen(playback: PlaybackController, onBack: () -> Unit) {
                     "云盘里还没有音乐\n当前版本只支持查看/播放/删除，上传请在酷狗概念版 App 里完成",
                     modifier = Modifier.fillMaxSize(),
                 )
-                else -> LazyColumn(
+                else -> if (LocalAnime.current) {
+                    AnimeSongGrid(
+                        songs = songs,
+                        currentId = playerState.current?.id,
+                        favorites = favorites,
+                        modifier = Modifier.weight(1f),
+                        onClick = { i -> playback.playAll(songs, i, CLOUD_SOURCE) },
+                        onFavorite = { playback.toggleFavorite(it) },
+                        onRemove = { pendingDelete = it },
+                        footer = {
+                            if (hasMore) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (loadingMore) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(22.dp),
+                                            strokeWidth = 2.dp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    } else {
+                                        TextButton(onClick = { loadMore() }) { Text("加载更多") }
+                                    }
+                                }
+                            }
+                        },
+                    )
+                } else LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(

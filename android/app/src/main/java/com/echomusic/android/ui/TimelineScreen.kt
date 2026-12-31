@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.BuildConfig
+import com.echomusic.android.R
 import com.echomusic.android.core.AppTimeline
 import com.echomusic.android.core.TimelineEntry
 import com.echomusic.android.core.UpdateProgress
@@ -39,11 +40,13 @@ import com.echomusic.android.data.LegacyInstallState
 import com.echomusic.android.data.LegacyInstaller
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.GlassPage
+import com.echomusic.android.ui.components.AnimeQuoteCard
 import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glassBackground
+import com.echomusic.android.ui.theme.LocalAnime
 
 /**
  * 软件时间线（关于 → 版本时间线）：按版本从新到旧列出 Frostune（原 EchoMusic Android）历代版本，
@@ -68,6 +71,14 @@ fun TimelineScreen(playback: PlaybackController, onBack: () -> Unit) {
                 .padding(horizontal = 20.dp)
                 .padding(top = 6.dp + LocalPageTopInset.current, bottom = 28.dp),
         ) {
+            if (LocalAnime.current) {
+                AnimeQuoteCard(
+                    art = R.drawable.anime_blue_neko,
+                    quote = "从第一首歌到现在，每一次更新都是一段新的日和。",
+                    speaker = "白猫日和 · 版本时间线",
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             Text(
                 text = "从 1.0.0 到 ${BuildConfig.VERSION_NAME} 的历代版本。圆点亮起的版本在 GitHub 上发过 Release，" +
                     "可以点「体验此版本」下载：本机会把它改成独立包名（com.echomusic.android.v<版本号>）并重新签名后安装，" +

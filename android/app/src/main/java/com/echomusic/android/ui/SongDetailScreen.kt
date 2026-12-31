@@ -64,6 +64,7 @@ import com.echomusic.android.data.Song
 import com.echomusic.android.data.SongDetail
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.AnimeQuoteCard
 import kotlinx.coroutines.launch
 import java.util.Locale
 import com.echomusic.android.ui.components.GlassDialog
@@ -74,6 +75,8 @@ import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.GlassPanel
 import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.LocalPageTopInset
+import com.echomusic.android.ui.theme.LocalAnime
+import com.echomusic.android.R
 import androidx.compose.foundation.shape.CircleShape
 
 /** 歌曲详情 / 档案页：基础信息、专辑发行信息、各音质文件情况。 */
@@ -268,6 +271,15 @@ fun SongDetailScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+
+                if (LocalAnime.current) {
+                    Spacer(Modifier.height(14.dp))
+                    AnimeQuoteCard(
+                        art = R.drawable.anime_grey_bow,
+                        quote = "这首歌的某一句话，也许正好写的是你。",
+                        speaker = "白猫日和乐评",
+                    )
                 }
 
                 if (error != null && detail == null) {

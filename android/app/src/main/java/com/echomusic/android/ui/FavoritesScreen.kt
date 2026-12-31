@@ -56,6 +56,9 @@ import com.echomusic.android.data.Session
 import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.EmptyBox
+import com.echomusic.android.ui.components.AnimeTitleFont
+import com.echomusic.android.ui.components.AnimeSongGrid
 import com.echomusic.android.ui.components.GlassSegmentedTabs
 import com.echomusic.android.ui.components.GlassSceneScaffold
 import com.echomusic.android.ui.components.LocalBottomContentInset
@@ -120,20 +123,26 @@ fun FavoritesScreen(
                 ) {
                     if (LocalAnime.current) {
                         Image(
-                            painter = painterResource(R.drawable.anime_grey_bow),
+                            painter = painterResource(R.drawable.anime_grey_white_dress),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
+                            alignment = Alignment.TopCenter,
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(13.dp))
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(15.dp))
                                 .background(AnimeTheme.Paper),
                         )
-                        Spacer(Modifier.width(9.dp))
+                        Spacer(Modifier.width(10.dp))
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "收藏",
-                            style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = g.ink),
+                            style = TextStyle(
+                                fontSize = if (LocalAnime.current) 21.sp else 18.sp,
+                                fontFamily = if (LocalAnime.current) AnimeTitleFont else null,
+                                fontWeight = FontWeight.Bold,
+                                color = g.ink,
+                            ),
                         )
                         Text(
                             text = when (tab) {
@@ -249,6 +258,20 @@ private fun FavoritesList(
 ) {
     val g = LocalGlassColors.current
     val playerState by playback.state.collectAsStateWithLifecycle()
+    if (LocalAnime.current && total > 0 && favorites.isNotEmpty()) {
+        AnimeSongGrid(
+            songs = favorites,
+            currentId = playerState.current?.id,
+            favorites = favorites,
+            contentPadding = PaddingValues(
+                top = LocalPageTopInset.current,
+                bottom = 24.dp + LocalBottomContentInset.current,
+            ),
+            onClick = { i -> playback.playAll(favorites, i, FAVORITES_SOURCE) },
+            onFavorite = { playback.toggleFavorite(it) },
+        )
+        return
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -261,29 +284,43 @@ private fun FavoritesList(
         ) {
             when {
                 total == 0 -> item(key = "fav-empty") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
+                    if (LocalAnime.current) {
+                        EmptyBox(
                             text = "还没有收藏歌曲，在播放页点 ♥ 收藏吧",
-                            style = TextStyle(fontSize = 12.sp, color = g.inkSecondary),
+                            modifier = Modifier.fillMaxWidth().height(270.dp),
                         )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "还没有收藏歌曲，在播放页点 ♥ 收藏吧",
+                                style = TextStyle(fontSize = 12.sp, color = g.inkSecondary),
+                            )
+                        }
                     }
                 }
                 favorites.isEmpty() -> item(key = "fav-no-match") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
+                    if (LocalAnime.current) {
+                        EmptyBox(
                             text = "没有找到相关歌曲",
-                            style = TextStyle(fontSize = 12.sp, color = g.inkSecondary),
+                            modifier = Modifier.fillMaxWidth().height(270.dp),
                         )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "没有找到相关歌曲",
+                                style = TextStyle(fontSize = 12.sp, color = g.inkSecondary),
+                            )
+                        }
                     }
                 }
                 else -> itemsIndexed(favorites, key = { _, s -> "fav-${s.id}" }) { i, song ->

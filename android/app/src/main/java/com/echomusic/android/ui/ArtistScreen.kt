@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.EchoApp
+import com.echomusic.android.R
 import com.echomusic.android.core.Format
 import com.echomusic.android.core.Share
 import com.echomusic.android.core.ShareText
@@ -55,6 +56,7 @@ import com.echomusic.android.data.ArtistInfo
 import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.AnimeQuoteCard
 import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.SongRow
@@ -65,6 +67,7 @@ import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassPage
 import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.GlassSegmentedTabs
+import com.echomusic.android.ui.theme.LocalAnime
 
 /** 歌手页：档案头部 + 热门歌曲 / 专辑 / 简介。 */
 @Composable
@@ -129,6 +132,7 @@ fun ArtistScreen(
     }
 
     val listState = rememberLazyListState()
+    val anime = LocalAnime.current
     val loadMore: () -> Unit = {
         if (!loadingMore && songs.size < total) {
             loadingMore = true
@@ -165,6 +169,7 @@ fun ArtistScreen(
     GlassPage(
         title = info.name,
         onBack = onBack,
+        animeHero = R.drawable.anime_silver_maid,
         trailing = {
             IconButton(
                 onClick = { Share.shareText(context, ShareText.artist(info)) },
@@ -243,6 +248,16 @@ fun ArtistScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     Spacer(Modifier.height(8.dp))
+                }
+                if (anime) {
+                    item(key = "artist-anime-quote") {
+                        AnimeQuoteCard(
+                            art = R.drawable.anime_silver_maid,
+                            quote = "喜欢的声音，会陪着我们走过很长很长的路。",
+                            speaker = "白猫日和 · 歌手档案",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        )
+                    }
                 }
 
                 when (tab) {

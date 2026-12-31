@@ -45,17 +45,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.EchoApp
+import com.echomusic.android.R
 import com.echomusic.android.core.Format
 import com.echomusic.android.data.MusicRepository
 import com.echomusic.android.data.Session
 import com.echomusic.android.data.Song
 import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
+import com.echomusic.android.ui.components.AnimeQuoteCard
 import com.echomusic.android.ui.components.ErrorBox
 import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.LoadingBox
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.glassBackground
+import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.components.GlassPage
 
 private const val FM_SOURCE = "fm"
@@ -133,6 +136,15 @@ fun FmScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
+                        if (LocalAnime.current) {
+                            AnimeQuoteCard(
+                                art = R.drawable.anime_purple_neko,
+                                quote = "耳机分你一半，今天的 FM 只放你喜欢的。",
+                                speaker = "白猫日和电台",
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(18.dp))
+                        }
                         if (song == null) {
                             Text(
                                 "还没有正在播放的歌曲",

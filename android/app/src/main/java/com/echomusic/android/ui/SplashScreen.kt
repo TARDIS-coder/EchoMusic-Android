@@ -6,10 +6,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,9 +40,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.echomusic.android.R
+import com.echomusic.android.ui.components.AnimePill
+import com.echomusic.android.ui.components.AnimeTitleFont
+import com.echomusic.android.ui.theme.AnimeBackdrop
+import com.echomusic.android.ui.theme.AnimeTheme
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalAnime
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -72,6 +86,15 @@ fun SplashOverlay(
     contentReady: Boolean = true,
     onFadeReady: () -> Unit = {},
 ) {
+    if (LocalAnime.current) {
+        AnimeSplashOverlay(
+            onFinished = onFinished,
+            modifier = modifier,
+            contentReady = contentReady,
+            onFadeReady = onFadeReady,
+        )
+        return
+    }
     val g = LocalGlassColors.current
     val scheme = MaterialTheme.colorScheme
     // 主题配色：主色作为轨道主色，两端各偏紫 / 偏青一点（参考稿的 紫→靛→青 色带）
@@ -210,6 +233,157 @@ fun SplashOverlay(
                     .fillMaxSize()
                     .border(1.6.dp, Color.White.copy(alpha = 0.55f), CircleShape),
             )
+        }
+    }
+}
+
+/**
+ * 白猫日和的启动画面：紫发猫耳少女全屏插画 + 日和标题。
+ * 时间轴与淡出交接完全沿用 [SplashOverlay]：仍会在 [SPLASH_FADE_START] 时通知宿主开始组合主界面，
+ * 并等待 [contentReady] 后才继续淡出，因此不会破坏上一轮修好的首帧交接。
+ */
+@Composable
+private fun AnimeSplashOverlay(
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentReady: Boolean = true,
+    onFadeReady: () -> Unit = {},
+) {
+    var t by remember { mutableFloatStateOf(0f) }
+    val latestContentReady by rememberUpdatedState(contentReady)
+    val latestOnFadeReady by rememberUpdatedState(onFadeReady)
+    LaunchedEffect(Unit) {
+        val start = withFrameNanos { it }
+        var clockStart = start
+        var holdingAtFade = false
+        var fadeSignalSent = false
+        while (true) {
+            val now = withFrameNanos { it }
+            if (holdingAtFade) {
+                if (!latestContentReady) {
+                    t = SPLASH_FADE_START
+                    continue
+                }
+                clockStart = now - (SPLASH_FADE_START * 1_000_000_000f).toLong()
+                holdingAtFade = false
+            }
+            val elapsed = (now - clockStart) / 1_000_000_000f
+            if (!holdingAtFade && elapsed >= SPLASH_FADE_START && !latestContentReady) {
+                holdingAtFade = true
+                t = SPLASH_FADE_START
+                if (!fadeSignalSent) {
+                    fadeSignalSent = true
+                    latestOnFadeReady()
+                }
+                continue
+            }
+            if (elapsed >= SPLASH_DURATION) {
+                t = SPLASH_DURATION
+                break
+            }
+            t = elapsed
+        }
+        onFinished()
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = splashFade(t) }
+            .background(Brush.verticalGradient(AnimeTheme.Gradient)),
+    ) {
+        AnimeBackdrop(Modifier.fillMaxSize())
+        // 主视觉：紫发猫耳少女，缓慢放大进入
+        Image(
+            painter = painterResource(R.drawable.anime_purple_neko),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val p = (t / 1.1f).coerceIn(0f, 1f)
+                    alpha = p
+                    val s = 1.06f - 0.06f * p
+                    scaleX = s
+                    scaleY = s
+                },
+        )
+        // 上下奶白渐隐：让标题一直可读，同时保留画面的柔和感
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to AnimeTheme.Paper.copy(alpha = 0.18f),
+                        0.50f to Color.Transparent,
+                        0.74f to AnimeTheme.Paper.copy(alpha = 0.62f),
+                        1f to AnimeTheme.Paper.copy(alpha = 0.98f),
+                    ),
+                ),
+        )
+        // 左上角小标
+        AnimePill(
+            text = "FROSTUNE · MUSIC DIARY",
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 24.dp, top = 64.dp)
+                .graphicsLayer {
+                    alpha = ((t - 0.30f) / 0.5f).coerceIn(0f, 1f)
+                },
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp)
+                .padding(bottom = 64.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "白猫日和",
+                style = androidx.compose.ui.text.TextStyle(
+                    fontFamily = AnimeTitleFont,
+                    fontSize = 36.sp,
+                    lineHeight = 44.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    color = AnimeTheme.Ink,
+                ),
+                modifier = Modifier.graphicsLayer {
+                    val p = ((t - 0.45f) / 0.7f).coerceIn(0f, 1f)
+                    alpha = p
+                    translationY = (1f - p) * 18.dp.toPx()
+                },
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "今天也要好好听歌",
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 13.sp,
+                    letterSpacing = 2.4.sp,
+                    color = AnimeTheme.BlueDeep,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                modifier = Modifier.graphicsLayer {
+                    alpha = ((t - 0.60f) / 0.7f).coerceIn(0f, 1f)
+                },
+            )
+            Spacer(Modifier.height(20.dp))
+            // 进度条：细线随启动时间推进
+            Box(
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(3.dp)
+                    .background(AnimeTheme.Line, CircleShape),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth((t / SPLASH_FADE_START).coerceIn(0f, 1f))
+                        .height(3.dp)
+                        .background(AnimeTheme.BlueDeep, CircleShape),
+                )
+            }
         }
     }
 }
