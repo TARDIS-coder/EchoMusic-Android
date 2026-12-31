@@ -2716,7 +2716,8 @@ private fun ImmersiveLyricList(
  *   模糊 230ms、透明度 520ms，统一 [LyricMotionEasing]，并按距离错峰 0–140ms；
  *   当前行 1.06 倍、零模糊、完全不透明；相邻行约 0.95 倍 / 1.6dp 模糊 / 0.76 透明度，越远越小越模糊；
  * - 缩放不走 tween 而走低阻尼弹簧（[LyricFocusSpring]）：换行时当前行先弹到约 1.08 倍再落回，
- *   旧行与周围行轻微反向回弹，保留只音景深的同时找回「弹簧放大」的手感；
+ *   旧行与周围行轻微反向回弹；全屏歌词首次出现时当前行也会从 0.94 倍弹入，
+ *   在保留只音景深的同时找回「弹簧放大」的手感；
  * - 当前行下方有一条主题色渐变短指示条；KRC 逐字行用主题色渐变从左到右扫色（未唱部分淡墨色）；
  * - 点按任意一行可直接跳转到该行时间。
  */
@@ -2742,7 +2743,8 @@ private fun PlayerLyricLine(
     val stagger = lyricStaggerMs(distance)
     // 缩放用 Animatable + 延迟再启动，既保留只音的 0–140ms 错峰，又让当前行有可见的弹簧过冲
     val targetScale = if (active) 1.06f else 0.86f + 0.10f * depth
-    val scale = remember { Animatable(targetScale) }
+    // 当前行首次进入组合（打开全屏歌词 / 滚动回到当前行）时从 0.94 弹到 1.06；普通行直接落在目标值
+    val scale = remember { Animatable(if (active) 0.94f else targetScale) }
     LaunchedEffect(targetScale, stagger) {
         if (stagger > 0) delay(stagger.toLong())
         scale.animateTo(targetScale, LyricFocusSpring)
