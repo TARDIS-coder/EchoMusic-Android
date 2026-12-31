@@ -47,6 +47,7 @@ import com.echomusic.android.ui.theme.GlassTokens
 import com.echomusic.android.ui.theme.WinterTheme
 import com.echomusic.android.ui.theme.glassSeed
 import com.echomusic.android.ui.theme.seed
+import kotlinx.coroutines.delay
 
 /** 主题切换动画的判断依据：应用主题、普通主题色与最终明暗。 */
 data class AppThemeSignature(
@@ -76,7 +77,9 @@ fun ThemeSwitchOverlay(
             veil = previous
             previous = signature
             fade.snapTo(1f)
-            fade.animateTo(0f, tween(durationMillis = 480, easing = FastOutSlowInEasing))
+            // 先停留 260ms 让旧主题徽章与名称看清，再在 900ms 内淡出（总计约 1.16 秒）。
+            delay(260)
+            fade.animateTo(0f, tween(durationMillis = 900, easing = FastOutSlowInEasing))
             veil = null
         } else {
             previous = signature

@@ -12,7 +12,10 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.echomusic.android"
+        // 应用名称已改为 Frostune：安装包 / 应用商店身份使用新包名。
+        // namespace 仍保持旧代码命名空间，避免无意义地改动全部 Kotlin 包路径；
+        // 历史版本（版本时间线 / 旧版体验包）仍按旧的 com.echomusic.android 处理。
+        applicationId = "com.frostune.android"
         minSdk = 24
         targetSdk = 35
         // 2.2.0 为当前开发版本，尚未发布；update.json / update-next.json 仍指向当前桥接版。
