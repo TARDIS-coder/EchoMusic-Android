@@ -115,6 +115,9 @@ sealed interface Route {
     data object LocalSongs : Route
 }
 
+/** 导航栈条目：每个条目带独立 id，页面被压栈后按 id 保存 / 恢复 rememberSaveable 状态。 */
+private data class NavEntry(val id: Int, val route: Route)
+
 @Composable
 fun AppRoot() {
     val context = LocalContext.current
@@ -125,20 +128,28 @@ fun AppRoot() {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     // 底部 tab 离开组合后仍保留各自的 rememberSaveable 状态（滚动位置等）
     val tabStateHolder = rememberSaveableStateHolder()
-    var route by remember { mutableStateOf<Route>(Route.Main) }
-    val backStack = remember { mutableStateListOf<Route>() }
+    // 每一层页面同样保留自己的 rememberSaveable 状态（设置分类、收藏分段、搜索类型与结果页等）
+    val routeStateHolder = rememberSaveableStateHolder()
+    var navEntry by remember { mutableStateOf(NavEntry(0, Route.Main)) }
+    val backStack = remember { mutableStateListOf<NavEntry>() }
+    var nextEntryId by remember { mutableIntStateOf(1) }
     // 页面切换动画方向：push 往后（新页从右滑入），pop 往前（反向）
     var forward by remember { mutableStateOf(true) }
 
     fun push(r: Route) {
         forward = true
-        backStack.add(route)
-        route = r
+        backStack.add(navEntry)
+        navEntry = NavEntry(nextEntryId, r)
+        nextEntryId += 1
     }
 
     fun pop() {
         forward = false
-        route = if (backStack.isEmpty()) Route.Main else backStack.removeAt(backStack.lastIndex)
+        navEntry = if (backStack.isEmpty()) {
+            NavEntry(nextEntryId, Route.Main).also { nextEntryId += 1 }
+        } else {
+            backStack.removeAt(backStack.lastIndex)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -178,7 +189,7 @@ fun AppRoot() {
             LocalGlassStyle provides appStyle,
         ) {
         AnimatedContent(
-            targetState = route,
+            targetState = navEntry,
             transitionSpec = {
                 // 页面切换：push 新页从右滑入 + 淡入，旧页微微左移淡出；pop 反向
                 val dir = if (forward) 1f else -1f
@@ -186,8 +197,10 @@ fun AppRoot() {
                     (slideOutHorizontally(tween(220)) { (-it * 0.16f * dir).toInt() } + fadeOut(tween(180)))
             },
             label = "route",
-        ) { r ->
-            when (r) {
+        ) { entry ->
+            // 压栈页面离开组合后，按条目 id 保存其中的 rememberSaveable 状态；返回时原样恢复
+            routeStateHolder.SaveableStateProvider(entry.id) {
+            when (val r = entry.route) {
                 Route.Main -> MainScaffold(
                     tab = tab,
                     onTab = { tab = it },
@@ -299,6 +312,7 @@ fun AppRoot() {
                         )
                     },
                 )
+            }
             }
         }
 

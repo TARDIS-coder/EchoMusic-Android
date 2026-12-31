@@ -290,9 +290,8 @@ private fun BrandHeader(onOpenSearch: () -> Unit, onMic: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(34.dp)
-                .clip(CircleShape)
-                .focusRing(CircleShape)
-                .clickable(onClick = onMic),
+                .glassBackground(CircleShape, light = true, elevation = 2.dp)
+                .liquidClickable(CircleShape, onClick = onMic),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -346,9 +345,8 @@ private fun SectionHeaderRow(
         Box(
             modifier = Modifier
                 .size(28.dp)
-                .clip(CircleShape)
-                .focusRing(CircleShape)
-                .clickable(onClick = onAction),
+                .glassBackground(CircleShape, light = true, elevation = 2.dp)
+                .liquidClickable(CircleShape, onClick = onAction),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -468,6 +466,9 @@ private fun DailySection(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                // 唱片机底座也做成一块玻璃托盘，圆片与方形卡槽浮在玻璃上
+                .glassBackground(RoundedCornerShape(26.dp), light = true, elevation = 12.dp)
+                .padding(vertical = 8.dp)
                 .height(104.dp),
         ) {
             if (daily.isEmpty()) {
@@ -575,8 +576,8 @@ private fun DailyMainCard(
             Box(
                 modifier = Modifier
                     .size(26.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggle),
+                    .glassBackground(CircleShape, light = true, elevation = 2.dp)
+                    .liquidClickable(CircleShape, onClick = onToggle),
                 contentAlignment = Alignment.Center,
             ) {
                 when {

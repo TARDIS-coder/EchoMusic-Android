@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,7 +87,7 @@ fun SettingsScreen(
     var showTheme by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
 
-    var category by remember { mutableStateOf(SettingsCategory.Play) }
+    var category by rememberSaveable { mutableStateOf(SettingsCategory.Play) }
     val exportScope = rememberCoroutineScope()
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),

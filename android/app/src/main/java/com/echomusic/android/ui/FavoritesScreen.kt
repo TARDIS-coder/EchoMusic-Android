@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,9 +86,9 @@ fun FavoritesScreen(
 ) {
     val g = LocalGlassColors.current
     val favorites by playback.favorites.collectAsStateWithLifecycle()
-    var tab by remember { mutableStateOf(LibraryTab.Favorites) }
+    var tab by rememberSaveable { mutableStateOf(LibraryTab.Favorites) }
     // 搜索词是页面局部状态（不持久化）；排序方式持久化在 Session（fav_sort / fav_desc）
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val sort by Session.favSortFlow.collectAsStateWithLifecycle()
     val desc by Session.favDescFlow.collectAsStateWithLifecycle()
     var showSort by remember { mutableStateOf(false) }

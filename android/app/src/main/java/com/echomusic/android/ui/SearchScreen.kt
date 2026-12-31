@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,9 +86,9 @@ fun SearchScreen(
     onOpenAlbum: (AlbumInfo) -> Unit = {},
     onOpenPlaylist: (PlaylistSource) -> Unit = {},
 ) {
-    var query by remember { mutableStateOf("") }
-    var submitted by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(SearchType.SONG) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var submitted by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable { mutableStateOf(SearchType.SONG) }
     var attempt by remember { mutableIntStateOf(0) }
     var hot by remember { mutableStateOf<List<String>>(emptyList()) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }

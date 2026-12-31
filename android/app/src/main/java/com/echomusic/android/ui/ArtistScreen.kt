@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -79,7 +80,7 @@ fun ArtistScreen(
     val favorites by playback.favorites.collectAsStateWithLifecycle()
     val playerState by playback.state.collectAsStateWithLifecycle()
 
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var info by remember { mutableStateOf(artist) }
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var total by remember { mutableIntStateOf(0) }
