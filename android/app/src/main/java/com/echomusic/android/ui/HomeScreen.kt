@@ -225,21 +225,32 @@ private fun HomeContent(
             )
         }
         item {
-            AnimeFmBanner(onClick = onOpenFm)
+            StorySection(
+                newSongs = data.newSongs,
+                onOpenFm = onOpenFm,
+                onPlayAt = { i -> playback.playAll(data.newSongs, i) },
+                onPlayAll = {
+                    if (data.newSongs.isNotEmpty()) playback.playAll(data.newSongs, 0)
+                },
+            )
         }
         if (data.charts.any { it.songs.isNotEmpty() }) {
             item {
-                AnimeChartsSection(
+                ChartsSection(
                     charts = data.charts,
                     currentId = playerState.current?.id,
-                    onOpenBoard = { b -> onOpenPlaylist(PlaylistSource.Rank(b.rankId, b.name, b.cover, b.update)) },
-                    onPlay = { block, i -> playback.playAll(block.songs, i, "rank:${block.board.rankId}") },
+                    onOpenBoard = { b ->
+                        onOpenPlaylist(PlaylistSource.Rank(b.rankId, b.name, b.cover, b.update))
+                    },
+                    onPlay = { block, i ->
+                        playback.playAll(block.songs, i, "rank:${block.board.rankId}")
+                    },
                 )
             }
         }
         if (data.playlists.isNotEmpty()) {
             item {
-                AnimePlaylistsSection(
+                PlaylistsSection(
                     playlists = data.playlists,
                     onOpen = { p ->
                         onOpenPlaylist(
@@ -325,18 +336,11 @@ private fun AnimeHomeContent(
             )
         }
         item {
-            StorySection(
-                newSongs = data.newSongs,
-                onOpenFm = onOpenFm,
-                onPlayAt = { i -> playback.playAll(data.newSongs, i) },
-                onPlayAll = {
-                    if (data.newSongs.isNotEmpty()) playback.playAll(data.newSongs, 0)
-                },
-            )
+            AnimeFmBanner(onClick = onOpenFm)
         }
         if (data.charts.any { it.songs.isNotEmpty() }) {
             item {
-                ChartsSection(
+                AnimeChartsSection(
                     charts = data.charts,
                     currentId = playerState.current?.id,
                     onOpenBoard = { b ->
@@ -350,7 +354,7 @@ private fun AnimeHomeContent(
         }
         if (data.playlists.isNotEmpty()) {
             item {
-                PlaylistsSection(
+                AnimePlaylistsSection(
                     playlists = data.playlists,
                     onOpen = { p ->
                         onOpenPlaylist(
