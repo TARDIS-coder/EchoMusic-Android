@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
@@ -56,8 +57,16 @@ import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.glassBackground
 import kotlin.math.roundToInt
 
-/** 只音（Mochi Ios27Menu）菜单开合弹簧：response 0.3s → stiffness = (2π / 0.3)² ≈ 438.65。 */
-private const val MENU_SPRING_STIFFNESS = 438.65f
+/**
+ * 只音（Mochi Ios27Menu）菜单开合弹簧的节奏：response 0.3s → stiffness 438.65、打开 damping 0.8、关闭 0.9。
+ * 这里把刚度降到 260、打开阻尼降到 0.72：
+ * - 这个菜单跑在独立 Dialog 窗口里，首次建窗时经常有几帧的绘制空档；太刚的弹簧会在首次真正上屏时已经接近终点，
+ *   看起来就像「菜单直接出现、没有形变」；
+ * - 260 仍保持同样的「打开轻微过冲、关闭更稳」的弹簧语言，但形变过程更长、过冲更清楚。
+ */
+private const val MENU_SPRING_STIFFNESS = 260f
+private const val MENU_OPEN_DAMPING = 0.72f
+private const val MENU_CLOSE_DAMPING = 0.9f
 
 /** 内容在面板形状展开到约 14% 后才开始显影，0.72 前完全显示（与 Mochi 的 contentAt 思路一致）。 */
 private fun menuContentReveal(progress: Float): Float {
@@ -69,7 +78,7 @@ private fun menuContentReveal(progress: Float): Float {
  * 锚点玻璃弹出菜单（2.2.0）：
  *
  * 参考只音 4.7.0 使用的 Mochi `MochiBarIconDropdown` / `Ios27Menu`：
- * - 打开：面板从触发按钮的真实矩形以形变方式展开到目标位置，弹簧 damping 0.8 / response 0.3s；
+ * - 打开：面板从触发按钮的真实矩形以形变方式展开到目标位置，用弹簧收尾（略软于只音的 438.65 刚度，见上）；
  * - 关闭：同样的弹簧改为 damping 0.9，面板缩回触发按钮后消失；
  * - 内容：形状展开到约 14% 后才淡入 + 轻微放大 + 去模糊，形状本身始终保持可见；
  * - 玻璃面板：250dp 宽、32dp 圆角、强玻璃材质、悬浮阴影；面板位于触发按钮下方，空间不足时翻到上方；
@@ -102,11 +111,15 @@ fun GlassAnchoredMenu(
         if (expanded) {
             rendered = true
             if (ready) {
-                // 打开：形状可以轻微过冲（damping 0.8），内容跟着形状进度显影
+                // Dialog 的首次 attach / 首帧绘制可能晚于状态变化：先等两帧，让 p=0（面板正好与触发胶囊重合）
+                // 真正画到屏幕上，再启动形变。没有这一步时，首次打开的手机会直接看到弹簧末尾甚至终点。
+                withFrameNanos { }
+                withFrameNanos { }
+                // 打开：形状轻微过冲（damping 0.72），内容跟着形状进度显影
                 progress.animateTo(
                     targetValue = 1f,
                     animationSpec = spring(
-                        dampingRatio = 0.8f,
+                        dampingRatio = MENU_OPEN_DAMPING,
                         stiffness = MENU_SPRING_STIFFNESS,
                         visibilityThreshold = 0.0005f,
                     ),
@@ -117,7 +130,7 @@ fun GlassAnchoredMenu(
             progress.animateTo(
                 targetValue = 0f,
                 animationSpec = spring(
-                    dampingRatio = 0.9f,
+                    dampingRatio = MENU_CLOSE_DAMPING,
                     stiffness = MENU_SPRING_STIFFNESS,
                     visibilityThreshold = 0.0005f,
                 ),

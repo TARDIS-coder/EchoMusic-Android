@@ -28,7 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +46,7 @@ data class SortOption(val label: String, val desc: String)
  * 排序入口胶囊（我的收藏 / 我的歌单共用）：显示当前排序方式（倒序时带 ↓），点击打开 [SortDialog]。
  * 样式与页面里其它玻璃胶囊一致（glassBackground + 焦点描边）。
  *
- * [onBounds] 在胶囊的位置 / 尺寸变化时回调（主窗口根坐标），供锚点弹出菜单把起点精确贴合到胶囊。
+ * [onBounds] 在胶囊的位置 / 尺寸变化时回调（窗口坐标），供独立窗口里的锚点弹出菜单把起点精确贴合到胶囊。
  */
 @Composable
 fun GlassSortPill(
@@ -60,7 +60,7 @@ fun GlassSortPill(
     Row(
         modifier = modifier
             .height(40.dp)
-            .onGloballyPositioned { coordinates -> onBounds?.invoke(coordinates.boundsInRoot()) }
+            .onGloballyPositioned { coordinates -> onBounds?.invoke(coordinates.boundsInWindow()) }
             .glassBackground(RoundedCornerShape(50), strong = true, elevation = 8.dp)
             .liquidClickable(shape = RoundedCornerShape(50), onClick = onClick)
             .padding(horizontal = 12.dp),

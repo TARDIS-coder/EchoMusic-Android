@@ -93,7 +93,7 @@ fun FavoritesScreen(
     val sort by Session.favSortFlow.collectAsStateWithLifecycle()
     val desc by Session.favDescFlow.collectAsStateWithLifecycle()
     var showSort by remember { mutableStateOf(false) }
-    // 排序胶囊在主窗口根坐标里的位置：弹出菜单从这里形变展开
+    // 排序胶囊在窗口坐标里的位置：弹出菜单从这里形变展开
     var sortAnchor by remember { mutableStateOf<Rect?>(null) }
     val visible = remember(favorites, query, sort, desc) { applyFavorites(favorites, query, sort, desc) }
 

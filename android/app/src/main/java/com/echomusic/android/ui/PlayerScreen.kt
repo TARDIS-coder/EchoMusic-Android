@@ -194,11 +194,21 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** 只音全屏歌词的逐行动画：460ms 缩放 / 模糊、520ms 透明度，按与当前行的距离错峰 0–140ms。 */
+/** 只音全屏歌词的逐行景深：460ms 基准（模糊 230ms）、520ms 透明度，按距离错峰 0–140ms；缩放另外走弹簧。 */
 private val LyricMotionEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
-private const val LYRIC_SCALE_MS = 460
+private const val LYRIC_DEPTH_MS = 460
 private const val LYRIC_ALPHA_MS = 520
 private const val LYRIC_STAGGER_MS = 140f
+
+/**
+ * 当前行的聚焦弹簧：旧版「当前行弹一下」的回归，幅度收在只音景深的体系里。
+ * 目标 1.06 倍（相邻约 0.95），damping 0.5 / stiffness 300 下会先过冲到约 1.08 再落回 1.06。
+ */
+private val LyricFocusSpring = spring(
+    dampingRatio = 0.5f,
+    stiffness = 300f,
+    visibilityThreshold = 0.001f,
+)
 
 /** 与参考实现一致的远近衰减：相邻行约 0.95，第三行约 0.90，五条以外趋于 0.86。 */
 private fun lyricDepthWeight(distance: Int): Float {
@@ -225,7 +235,7 @@ private fun lyricStaggerMs(distance: Int): Int {
  * 4. 信息区：歌名 / 歌手（点歌手进主页）+ 音质胶囊 + 右侧快速收藏；
  * 5. 迷你歌词卡：主题色短竖条 + 单行歌词（KRC 逐字扫色）+ 上滑展开；
  * 6. 底部一体化玻璃控制台：可选实时频谱 + 进度条（点按/拖动定位）+ 顺序/上一首/播放/下一首/倍速 + 评论/音效/音量/分享/队列；
- * 7. 全屏歌词层：流体封面背景 + 封面缩略图顶栏 + 居中歌词（逐行错峰缩放 / 模糊 / 透明度、当前行加粗与逐字扫色）
+ * 7. 全屏歌词层：流体封面背景 + 封面缩略图顶栏 + 居中歌词（逐行错峰模糊 / 透明度、当前行弹簧放大、换行橡皮筋回弹与逐字扫色）
  *    + 底部进度条与播放/暂停按钮。
  *
  * 颜色全部由 [PlayerPalette] 从主题推导，支持深浅色、8 套主题色、冬日雪顶与两种玻璃质感。
@@ -470,8 +480,8 @@ fun PlayerScreen(
             AnimatedVisibility(
                 visible = immersive && song != null,
                 enter = fadeIn(tween(320)) + scaleIn(
-                    initialScale = 0.965f,
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f),
+                    initialScale = 0.92f,
+                    animationSpec = spring(dampingRatio = 0.70f, stiffness = 300f),
                 ),
                 exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.985f, animationSpec = tween(200)),
             ) {
@@ -2592,12 +2602,36 @@ private fun ImmersiveLyricList(
             }
         }
 
-        // 换行滚动只负责把当前行送到阅读锚点；每行的缩放 / 模糊 / 透明度由 PlayerLyricLine 错峰动画接管
+        // 换行：滚动把当前行送到阅读锚点，同时整列沿行进方向被「拽」出一小段再由低阻尼弹簧拉回（橡皮筋）。
+        // 每行的缩放 / 模糊 / 透明度另由 PlayerLyricLine 的错峰景深与弹簧接管。
+        val rubber = remember { Animatable(0f) }
+        val bouncePx = with(LocalDensity.current) { 22.dp.toPx() }
+        var lastIndex by remember { mutableIntStateOf(currentIndex) }
+        var lastLines by remember { mutableStateOf(lines) }
         LaunchedEffect(currentIndex, lines) {
             if (lines.isEmpty()) return@LaunchedEffect
             val target = if (currentIndex in lines.indices) currentIndex else 0
-            // contentPadding.top 已经把锚点让出来了，偏移量用 0 就能让当前行落在阅读锚点上
-            listState.animateScrollToItem(index = target, scrollOffset = 0)
+            val sameSong = lines === lastLines
+            val prev = lastIndex
+            lastLines = lines
+            lastIndex = target
+            if (sameSong && target != prev) {
+                val dir = if (target > prev) 1f else -1f
+                // 滚动与拽出同时开始：滚动到位时橡皮筋正好弹回
+                launch { listState.animateScrollToItem(index = target, scrollOffset = 0) }
+                rubber.snapTo(dir * bouncePx)
+                rubber.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = 0.24f,
+                        stiffness = 240f,
+                        visibilityThreshold = 0.5f,
+                    ),
+                )
+            } else {
+                // contentPadding.top 已经把锚点让出来了，偏移量用 0 就能让当前行落在阅读锚点上
+                listState.animateScrollToItem(index = target, scrollOffset = 0)
+            }
         }
 
         // 当前行背后的主题色柔光：播放时缓慢呼吸，暂停时安静下来
@@ -2639,6 +2673,8 @@ private fun ImmersiveLyricList(
                 .fillMaxSize()
                 .graphicsLayer {
                     compositingStrategy = CompositingStrategy.Offscreen
+                    // 橡皮筋：换行时整列先被拽出再弹回（见上面的 rubber）
+                    translationY = rubber.value
                 }
                 .drawWithContent {
                     drawContent()
@@ -2677,8 +2713,10 @@ private fun ImmersiveLyricList(
 /**
  * 全屏歌词单行：
  * - 参考只音 AppLyricView 的逐行景深：按与当前行的距离计算 scale / blur / alpha，
- *   缩放 460ms、模糊 230ms、透明度 520ms，统一 [LyricMotionEasing]，并按距离错峰 0–140ms；
- *   当前行 1.0 倍、零模糊、完全不透明；相邻行约 0.95 倍 / 1.6dp 模糊 / 0.76 透明度，越远越小越模糊；
+ *   模糊 230ms、透明度 520ms，统一 [LyricMotionEasing]，并按距离错峰 0–140ms；
+ *   当前行 1.06 倍、零模糊、完全不透明；相邻行约 0.95 倍 / 1.6dp 模糊 / 0.76 透明度，越远越小越模糊；
+ * - 缩放不走 tween 而走低阻尼弹簧（[LyricFocusSpring]）：换行时当前行先弹到约 1.08 倍再落回，
+ *   旧行与周围行轻微反向回弹，保留只音景深的同时找回「弹簧放大」的手感；
  * - 当前行下方有一条主题色渐变短指示条；KRC 逐字行用主题色渐变从左到右扫色（未唱部分淡墨色）；
  * - 点按任意一行可直接跳转到该行时间。
  */
@@ -2702,15 +2740,17 @@ private fun PlayerLyricLine(
     // 只音式逐行景深：距离越远，缩放越小、模糊越强（高斯衰减 exp(-d²/9.68)）
     val depth = lyricDepthWeight(distance)
     val stagger = lyricStaggerMs(distance)
-    val scale by animateFloatAsState(
-        targetValue = if (active) 1f else 0.86f + 0.10f * depth,
-        animationSpec = tween(LYRIC_SCALE_MS, delayMillis = stagger, easing = LyricMotionEasing),
-        label = "lyric-scale",
-    )
+    // 缩放用 Animatable + 延迟再启动，既保留只音的 0–140ms 错峰，又让当前行有可见的弹簧过冲
+    val targetScale = if (active) 1.06f else 0.86f + 0.10f * depth
+    val scale = remember { Animatable(targetScale) }
+    LaunchedEffect(targetScale, stagger) {
+        if (stagger > 0) delay(stagger.toLong())
+        scale.animateTo(targetScale, LyricFocusSpring)
+    }
     // 模糊在原实现里只跑一半时长（460 / 2 = 230ms），先于缩放收干净，换行更利落
     val blurDp by animateFloatAsState(
         targetValue = if (active) 0f else (1f - depth) * 12f + 0.4f,
-        animationSpec = tween(LYRIC_SCALE_MS / 2, delayMillis = stagger, easing = LyricMotionEasing),
+        animationSpec = tween(LYRIC_DEPTH_MS / 2, delayMillis = stagger, easing = LyricMotionEasing),
         label = "lyric-blur",
     )
     val alpha by animateFloatAsState(
@@ -2720,7 +2760,7 @@ private fun PlayerLyricLine(
     )
     val activePresence by animateFloatAsState(
         targetValue = if (active) 1f else 0f,
-        animationSpec = tween(LYRIC_SCALE_MS, easing = LyricMotionEasing),
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 300f, visibilityThreshold = 0.001f),
         label = "lyric-active-presence",
     )
     val shape = RoundedCornerShape(16.dp)
@@ -2736,8 +2776,8 @@ private fun PlayerLyricLine(
         contentAlignment = Alignment.Center,
     ) {
         val layer = Modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+            scaleX = scale.value
+            scaleY = scale.value
             this.alpha = alpha
             transformOrigin = TransformOrigin(0.5f, 0.5f)
             // Android 12 起用 BlurEffect 做真实高斯模糊；半径量化到 0.25dp，减少无意义的图层重建

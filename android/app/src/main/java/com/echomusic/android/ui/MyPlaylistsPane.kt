@@ -93,7 +93,7 @@ fun MyPlaylistsPane(
     val sort by Session.plSortFlow.collectAsStateWithLifecycle()
     val desc by Session.plDescFlow.collectAsStateWithLifecycle()
     var showSort by remember { mutableStateOf(false) }
-    // 排序胶囊在主窗口根坐标里的位置：弹出菜单从这里形变展开
+    // 排序胶囊在窗口坐标里的位置：弹出菜单从这里形变展开
     var sortAnchor by remember { mutableStateOf<Rect?>(null) }
     val sortedLocal = remember(localPlaylists, sort, desc) { applyLocalPlaylistSort(localPlaylists, sort, desc) }
     val sortedKugou = remember(playlists, sort, desc) { applyPlaylistSort(playlists, sort, desc) }
