@@ -65,12 +65,11 @@ fun AnimeNavBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(76.dp),
+            .height(66.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp)
                 .height(66.dp)
                 .shadow(10.dp, barShape, clip = false, ambientColor = AnimeTheme.Shadow, spotColor = AnimeTheme.Shadow)
                 .background(AnimeTheme.Card, barShape)
@@ -96,7 +95,8 @@ fun AnimeNavBar(
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Icon(
-                        imageVector = tab.icon,
+                        // 底栏中央直接用猫爪作为「搜索」图标，不再在顶上加一枚占位徽章。
+                        imageVector = if (tab == Tab.Search) Icons.Rounded.Pets else tab.icon,
                         contentDescription = tab.label,
                         tint = if (active) AnimeTheme.BlueDark else AnimeTheme.InkSecondary,
                         modifier = Modifier.size(20.dp),
@@ -113,23 +113,6 @@ fun AnimeNavBar(
                     )
                 }
             }
-        }
-        // 书签式的小猫爪：压在导航条上沿中央
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .size(32.dp)
-                .shadow(5.dp, CircleShape, clip = false, ambientColor = AnimeTheme.Shadow, spotColor = AnimeTheme.Shadow)
-                .background(AnimeTheme.Card, CircleShape)
-                .border(1.dp, AnimeTheme.Line, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Pets,
-                contentDescription = null,
-                tint = AnimeTheme.BlueDeep,
-                modifier = Modifier.size(17.dp),
-            )
         }
     }
 }

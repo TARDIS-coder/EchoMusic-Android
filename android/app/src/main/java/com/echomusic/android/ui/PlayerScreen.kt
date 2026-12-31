@@ -2564,9 +2564,10 @@ private fun AnimeLyricsBackdrop(coverUrl: String?, modifier: Modifier = Modifier
         label = "anime-lyrics-twinkle",
     )
     val arts = listOf(
-        R.drawable.anime_purple_neko,
-        R.drawable.anime_blue_neko,
-        R.drawable.anime_silver_maid,
+        R.drawable.anime_grey_full,
+        R.drawable.anime_grey_bow,
+        R.drawable.anime_grey_pawpin,
+        R.drawable.anime_blonde_maid,
     )
     val art = arts[((coverUrl?.hashCode() ?: 0) and 0x7fffffff) % arts.size]
     Box(
@@ -2585,7 +2586,7 @@ private fun AnimeLyricsBackdrop(coverUrl: String?, modifier: Modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
                     val p = drift.value
-                    alpha = 0.46f + 0.08f * p
+                    alpha = 0.52f + 0.08f * p
                     scaleX = 1.04f + 0.035f * p
                     scaleY = 1.04f + 0.035f * p
                     translationY = (-8.dp.toPx()) + p * 12.dp.toPx()
@@ -2947,9 +2948,11 @@ private fun ImmersiveLyricList(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = (anchor - 100.dp).coerceAtLeast(0.dp))
+                    // 画布放大到 240dp，并把渐变半径设为画布高度的一半：
+                    // 柔光在画布上下边缘精确衰减到全透明，避免被 200dp 矩形裁成半透明方框。
+                    .offset(y = (anchor - 120.dp).coerceAtLeast(0.dp))
                     .fillMaxWidth()
-                    .height(200.dp)
+                    .height(240.dp)
                     .graphicsLayer { alpha = if (isPlaying) glow else 0.55f }
                     .drawBehind {
                         drawRect(
@@ -2960,7 +2963,7 @@ private fun ImmersiveLyricList(
                                     Color.Transparent,
                                 ),
                                 center = Offset(size.width / 2f, size.height / 2f),
-                                radius = size.height * 1.1f,
+                                radius = minOf(size.width, size.height) * 0.5f,
                             ),
                         )
                     },

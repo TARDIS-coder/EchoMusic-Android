@@ -332,7 +332,7 @@ private fun AnimePageTopBar(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
-                    painter = painterResource(R.drawable.anime_grey_pawpin),
+                    painter = painterResource(R.drawable.anime_purple_neko),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

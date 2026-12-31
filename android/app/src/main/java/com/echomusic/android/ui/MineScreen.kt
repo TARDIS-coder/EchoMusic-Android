@@ -219,7 +219,7 @@ private fun MineTopBar(onSettings: () -> Unit) {
     ) {
         if (LocalAnime.current) {
             Image(
-                painter = painterResource(R.drawable.anime_grey_pawpin),
+                painter = painterResource(R.drawable.anime_silver_maid),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

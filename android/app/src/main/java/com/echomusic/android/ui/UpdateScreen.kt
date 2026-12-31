@@ -105,6 +105,7 @@ import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.theme.GlassColors
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.theme.LocalWinter
 import com.echomusic.android.ui.theme.glassBackground
 import android.content.Context
@@ -823,6 +824,10 @@ private fun HeroBlock(
     height: Dp,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalAnime.current) {
+        AnimeUpdateHero(info = info, width = width, height = height, modifier = modifier)
+        return
+    }
     val shape = RoundedCornerShape(26.dp)
     Box(
         modifier = modifier
@@ -1099,7 +1104,9 @@ private fun PosterFace(
     hint: String,
     width: Dp,
 ) {
-    if (LocalWinter.current) {
+    if (LocalAnime.current) {
+        AnimePosterFace(versionName = versionName, versionCode = versionCode, hint = hint)
+    } else if (LocalWinter.current) {
         WinterPosterFace(versionName = versionName, versionCode = versionCode, hint = hint, width = width)
     } else {
         VersionCardFace(g = g, versionName = versionName, versionCode = versionCode, hint = hint, width = width)
