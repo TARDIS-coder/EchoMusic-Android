@@ -173,9 +173,8 @@ fun AppRoot() {
     LaunchedEffect(account.loggedIn, account.userid) {
         if (account.loggedIn && !profileSynced) {
             profileSynced = true
-            runCatching { container.repo.userDetail() }.getOrNull()?.let { p ->
-                Session.updateProfile(p.nickname, p.avatar, p.background, p.vipType)
-            }
+            // 启动页可能已经在后台同步过资料；syncProfileOnce 会复用同一份结果，避免重复请求。
+            container.repo.syncProfileOnce()
         }
     }
 

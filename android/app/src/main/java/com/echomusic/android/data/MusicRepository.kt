@@ -22,6 +22,9 @@ class MusicRepository(private val api: KugouApi) {
 
     private val mainFeedCache = TimedValueCache<MainFeed>(MAIN_FEED_TTL_MS)
     private val mainFeedMutex = Mutex()
+    private val profileSyncMutex = Mutex()
+    private var profileSyncedFor: String = ""
+    private var profileSyncedAtMs: Long = 0L
 
     suspend fun home(): HomeData = coroutineScope {
         val playlists = async { api.topPlaylists() }
@@ -45,6 +48,35 @@ class MusicRepository(private val api: KugouApi) {
             val feed = fetchMainFeed()
             mainFeedCache.put(monotonicMs(), feed)
             feed
+        }
+    }
+
+    /**
+     * 启动页预热与主界面补拉共用的账号资料静默同步。
+     *
+     * 同一用户 5 分钟内只真正请求一次；并发调用会被 [profileSyncMutex] 串行化，
+     * 后到的调用会直接复用先到的结果，因此启动页和 [ui.AppRoot] 不会各拉一次。
+     * 返回是否真正发起了同步并成功更新。
+     */
+    suspend fun syncProfileOnce(): Boolean {
+        val info = Session.info.value
+        if (!info.loggedIn) return false
+        return profileSyncMutex.withLock {
+            val now = monotonicMs()
+            if (profileSyncedFor == info.userid && now - profileSyncedAtMs < PROFILE_SYNC_TTL_MS) {
+                return@withLock false
+            }
+            val profile = try {
+                userDetail()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: return@withLock false
+            Session.updateProfile(profile.nickname, profile.avatar, profile.background, profile.vipType)
+            profileSyncedFor = info.userid
+            profileSyncedAtMs = monotonicMs()
+            true
         }
     }
 
@@ -266,6 +298,9 @@ class MusicRepository(private val api: KugouApi) {
     private companion object {
         /** 首页聚合数据的内存缓存有效期：5 分钟。 */
         const val MAIN_FEED_TTL_MS = 5 * 60 * 1000L
+
+        /** 启动预热后，同一账号资料的复用有效期：5 分钟。 */
+        const val PROFILE_SYNC_TTL_MS = 5 * 60 * 1000L
     }
 
     suspend fun songDetail(song: Song): SongDetail = api.songDetail(song)
