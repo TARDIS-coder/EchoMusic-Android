@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +78,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -135,6 +137,12 @@ private const val PEEL_MS = 2400
 /** 检测到新版本后自动翻页前的停留时长（1.19.1 起改为自动翻页，不再需要手动点海报）。 */
 private const val AUTO_PEEL_MS = 2000L
 
+/**
+ * 撕页进行到这个进度时就开始让下方更新内容入场：卡片最后一小段撕开的同时，
+ * 「更新内容 / 亮点」已经往上浮出，两个动画不再是「先完全停住再开始」的硬切换。
+ */
+private const val CONTENT_REVEAL_PROGRESS = 0.86f
+
 /** 彩蛋卡片旋转的时长（2.0.2 起从 1s 放慢到 2.6s，末尾长缓出、慢慢减速停住）。 */
 private const val SPIN_MS = 2600
 
@@ -147,7 +155,8 @@ private val SpinEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
  * 状态机：进入即检查（转圈 spinner ≥900ms）→
  * - 有新版本：旧版本海报卡停留 [AUTO_PEEL_MS] 后**自动**被斜向撕开（1.19.1 起取消手动翻页；二次贝塞尔折线裁剪 +
  *   卷边白纸带 + 投影 + 折痕），露出下面的新版本区（「发现新版本」大号版本号 / 日期 / 包大小 / chevron）→
- *   翻完后「更新内容」逐条级联上浮淡入、「亮点抢先看」两张卡依次入场、底部按钮按 70ms 交错上滑淡入；
+ *   撕页进入最后一段（[CONTENT_REVEAL_PROGRESS]）时「更新内容」就提前逐条级联上浮淡入、「亮点抢先看」两张卡依次入场、
+ *   底部按钮按 70ms 交错上滑淡入，与卡片撕页尾部重叠，两个动画用同一缓动衔接；
  * - 已是最新：一张当前版本的海报卡 + 「已是最新版本」+ 「重新检查」；
  * - 失败：状态卡 + 「重试」。
  */
@@ -199,8 +208,13 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
                 return@LaunchedEffect
             }
             delay(AUTO_PEEL_MS)
-            peel.animateTo(1f, tween(durationMillis = PEEL_MS, easing = PeelEasing))
+            // 撕页与内容入场重叠：卡片进入最后一段时先放出内容动画，撕页彻底结束后再无缝交接
+            val peelJob = launch {
+                peel.animateTo(1f, tween(durationMillis = PEEL_MS, easing = PeelEasing))
+            }
+            snapshotFlow { peel.value }.first { it >= CONTENT_REVEAL_PROGRESS }
             revealed = true
+            peelJob.join()
         } else {
             peel.snapTo(1f)
         }
@@ -585,11 +599,6 @@ private fun AvailableView(
         return
     }
     val scroll = rememberScrollState()
-    // 翻页完成后新版本主视觉轻微回落放大（0.985 → 1），接续撕页动作
-    val heroSettle = remember { Animatable(0f) }
-    LaunchedEffect(revealed) {
-        if (revealed) heroSettle.animateTo(1f, tween(durationMillis = 620, easing = PeelEasing))
-    }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val cardW = minOf(304.dp, maxWidth - 48.dp)
         val cardH = cardW * 1.414f
@@ -598,7 +607,8 @@ private fun AvailableView(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(scroll)
+                    // 撕页结束前锁定滚动，避免新卡片在旧海报下方被滚走导致两张卡错位
+                    .verticalScroll(scroll, enabled = !posterVisible)
                     .padding(horizontal = 20.dp)
                     .padding(top = LocalPageTopInset.current),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -609,15 +619,8 @@ private fun AvailableView(
                     info = info,
                     width = cardW,
                     height = cardH,
-                    modifier = Modifier.graphicsLayer {
-                        val k = heroSettle.value
-                        val s = 0.985f + 0.015f * k
-                        scaleX = s
-                        scaleY = s
-                        alpha = 0.80f + 0.20f * k
-                    },
                 )
-                // 下面的内容全部常驻组合，翻页后按 70ms 交错上滑淡入（未翻开时 alpha = 0）
+                // 下面的内容全部常驻组合，撕页末段起按 70ms 交错上滑淡入（未到入场时机时 alpha = 0）
                 Spacer(Modifier.height(16.dp))
                 NotesCard(
                     g = g,
@@ -657,7 +660,8 @@ private fun AvailableView(
                     height = cardH,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 10.dp),
+                        // 与下方 HeroBlock 使用同一个顶栏让位 + 10dp 起点，否则旧海报会比新卡片高约 66dp
+                        .padding(top = LocalPageTopInset.current + 10.dp),
                 )
             }
         }
@@ -982,8 +986,11 @@ private fun OldPoster(
             .width(width)
             .height(height)
             .graphicsLayer {
-                scaleX = breathScale
-                scaleY = breathScale
+                // 呼吸幅度随撕页进度收回到 1.0：旧海报消失时，新主视觉不需要再「缩一下」接住
+                val remaining = (1f - peel.value).coerceIn(0f, 1f)
+                val s = 1f + (breathScale - 1f) * remaining
+                scaleX = s
+                scaleY = s
             }
             .clip(shape)
             .drawWithContent {
