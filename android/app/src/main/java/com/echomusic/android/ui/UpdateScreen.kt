@@ -611,7 +611,9 @@ private fun AvailableView(
                             info = info,
                             card = card,
                             width = cardW,
-                            modifier = Modifier.updateEnter(0, ready = revealed),
+                            // 必须和普通更新的 HeroBlock 一样「始终可见」：旧海报撕开的过程中，
+                            // 已翻开的那部分就要能看到新版本卡；这里若挂 updateEnter(revealed)，
+                            // revealed 要等撕页到 86% 才置真，已翻开区域会一直是空的。
                         )
                     }
                 } else {
