@@ -227,10 +227,12 @@ class MusicRepository(private val api: KugouApi) {
         settleMs: Long,
     ): UpdateCheckResult = coroutineScope {
         val inbox = Channel<Fetched>(Channel.UNLIMITED)
+        // 同一轮检查共用一个防缓存分桶，保证多个镜像请求落在同一份「新鲜」清单上。
+        val bucket = AppUpdate.cacheBucket()
         val jobs = urls.map { url ->
             launch {
                 val raw = try {
-                    api.fetchText(url)
+                    api.fetchText(AppUpdate.bust(url, bucket))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

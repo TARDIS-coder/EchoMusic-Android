@@ -368,13 +368,16 @@ private fun PlaylistHeader(
             )
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = source.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(6.dp))
+                // 白猫日和的页面头图已经显示了歌单名，这里不再重复一遍。
+                if (!LocalAnime.current) {
+                    Text(
+                        text = source.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
                 if (creator.isNotBlank()) {
                     Text(
                         text = creator,

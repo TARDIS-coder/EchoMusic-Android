@@ -45,7 +45,11 @@ object LocalLibrary {
 
     /** 已导入的本地歌曲（按导入顺序）。 */
     fun songs(context: Context): List<Song> =
-        Song.listFromJson(prefs(context).getString(KEY_SONGS, null))
+        Song.listFromJson(prefs(context).getString(KEY_SONGS, null)).map { song ->
+            // 兼容旧数据：之前已导入的记录里可能还存着「歌名.mp3」，读取时顺带清理显示名。
+            val clean = stripAudioExtension(song.name)
+            if (clean == song.name) song else song.copy(name = clean)
+        }
 
     /** 覆盖保存列表。 */
     fun save(context: Context, songs: List<Song>) {
@@ -99,9 +103,12 @@ object LocalLibrary {
             retriever.setDataSource(context, uri)
             val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull() ?: 0L
-            val title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
-                ?.trim().orEmpty()
-                .ifEmpty { displayName(context, uri).substringBeforeLast('.').trim() }
+            // 部分文件的内嵌标题本身带后缀（实测出现「佛系少女.mp3」），显示前统一去掉。
+            val title = stripAudioExtension(
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+                    ?.trim().orEmpty()
+                    .ifEmpty { displayName(context, uri).substringBeforeLast('.').trim() },
+            )
             val artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
                 ?.trim().orEmpty()
                 .ifEmpty {
@@ -162,5 +169,18 @@ object LocalLibrary {
                 }
         }
         return uri.lastPathSegment.orEmpty()
+    }
+
+    /** 常见音频后缀：内嵌标题 / 文件名里带上时，列表展示前去掉，避免出现「歌名.mp3」。 */
+    private val AUDIO_EXTENSIONS = listOf(
+        ".mp3", ".flac", ".m4a", ".wav", ".ogg", ".aac", ".ape", ".wma", ".opus", ".dsf", ".dff", ".mka",
+    )
+
+    private fun stripAudioExtension(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return trimmed
+        val lower = trimmed.lowercase()
+        val hit = AUDIO_EXTENSIONS.firstOrNull { lower.endsWith(it) } ?: return trimmed
+        return trimmed.dropLast(hit.length).trim().ifEmpty { trimmed }
     }
 }

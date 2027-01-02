@@ -72,6 +72,29 @@ object AppUpdate {
     /** 桥接版同时检查新通道与旧通道：新通道失败时仍能回退到旧通道的桥接版清单。 */
     val CHECK_URLS: List<String> = NEXT_UPDATE_URLS + UPDATE_URLS
 
+    /**
+     * 清单 URL 的防缓存分桶宽度：1 小时。
+     *
+     * jsDelivr 等 CDN 以完整 URL（含查询参数）作为缓存键，`@main` 分支引用可能长时间返回旧清单：
+     * 实测发布 2.1.2-bridge 后，fastly / gcore 节点仍返回 2.1.1 的 versionCode 33。
+     * 每次请求带一个按小时轮换的参数，即可让 CDN 每小时内复用同一份缓存、跨小时取到最新清单，
+     * 既避免旧清单长期滞留，也不会因为「每次请求都不同」而完全击穿缓存。
+     */
+    const val CACHE_BUST_BUCKET_MS: Long = 60 * 60 * 1000L
+
+    /** 当前时间所在的防缓存分桶。 */
+    fun cacheBucket(nowMs: Long = System.currentTimeMillis()): Long = nowMs / CACHE_BUST_BUCKET_MS
+
+    /** 给单个清单 URL 追加防缓存参数（已有查询串时用 `&` 连接）。 */
+    fun bust(url: String, bucket: Long): String {
+        val sep = if (url.contains('?')) '&' else '?'
+        return "$url${sep}_cb=$bucket"
+    }
+
+    /** 批量追加防缓存参数，保持顺序不变。 */
+    fun busted(urls: List<String>, bucket: Long = cacheBucket()): List<String> =
+        urls.map { bust(it, bucket) }
+
     /** 清单要求的最低协议版本是否已被当前客户端支持。 */
     fun isProtocolSupported(info: UpdateInfo, clientProtocol: Int = UPDATE_PROTOCOL_VERSION): Boolean =
         info.minUpdaterProtocol <= clientProtocol

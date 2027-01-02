@@ -8,6 +8,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppUpdateTest {
+
+    @Test
+    fun cacheBusterRotatesHourlyAndKeepsExistingQuery() {
+        val bucket = AppUpdate.cacheBucket(3_600_000L * 5)
+        assertEquals(5L, bucket)
+        assertEquals(5L, AppUpdate.cacheBucket(3_600_000L * 5 + 3_599_999L))
+        assertEquals(
+            "https://example.com/update.json?_cb=5",
+            AppUpdate.bust("https://example.com/update.json", bucket),
+        )
+        assertEquals(
+            "https://example.com/update.json?a=1&_cb=5",
+            AppUpdate.bust("https://example.com/update.json?a=1", bucket),
+        )
+        // 顺序保持不变，且每条都带上同一个桶
+        val urls = listOf("https://a/update.json", "https://b/update-next.json")
+        val busted = AppUpdate.busted(urls, bucket)
+        assertEquals(urls.size, busted.size)
+        busted.forEachIndexed { i, u ->
+            assertTrue("第 $i 条应保留原地址", u.startsWith(urls[i]))
+            assertTrue(u.endsWith("_cb=5"))
+        }
+    }
     @Test
     fun parsesValidManifest() {
         val json = """{"versionCode":9,"versionName":"1.9.0","notes":"修复若干问题","apkUrl":"https://example.com/a.apk"}"""
