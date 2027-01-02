@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -456,26 +457,109 @@ private fun WinterSplashOverlay(
             .background(Brush.verticalGradient(WinterTheme.Gradient)),
     ) {
         WinterScene(Modifier.fillMaxSize(), showHills = true, starCount = 14)
-        // 中央雪花：弹性放大出现
+        val localDensity = LocalDensity.current
+        val hPx = with(localDensity) { maxHeight.toPx() }
+        // 大片雪花从顶部飘落（30 片：大小 / 速度 / 摆幅 / 透明度各不相同）
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val s = minOf(w, h)
+            for (i in 0 until 30) {
+                val baseX = winterRand(i, 1)
+                val phase = winterRand(i, 2)
+                val speed = 0.26f + winterRand(i, 3) * 0.34f
+                val radius = s * (0.022f + 0.030f * winterRand(i, 4))
+                val swing = s * (0.02f + 0.05f * winterRand(i, 5))
+                val cycle = ((t * speed + phase) % 1f + 1f) % 1f
+                val y = -radius * 2f + cycle * (h + radius * 4f)
+                val x = baseX * w + sin(t * 2.1f + phase * 6.28f) * swing
+                val alpha = 0.30f + 0.55f * winterRand(i, 6)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = alpha * 0.55f), Color.Transparent),
+                        center = Offset(x, y),
+                        radius = radius * 2.4f,
+                    ),
+                    radius = radius * 2.4f,
+                    center = Offset(x, y),
+                )
+                drawWinterFlake(
+                    center = Offset(x, y),
+                    radius = radius,
+                    color = Color.White.copy(alpha = alpha),
+                    strokeWidth = radius * 0.16f,
+                )
+            }
+        }
+        // 主角雪花：从上方落到正中央，随后翻转 360°，中途变成应用图标
+        val heroFlip = ((t - 1.25f) / 0.72f).coerceIn(0f, 1f)
+        val heroEase = heroFlip * heroFlip * (3f - 2f * heroFlip)
+        val heroRotation = heroEase * 360f
+        val fall = (t / 1.15f).coerceIn(0f, 1f)
+        val fallEase = 1f - (1f - fall) * (1f - fall)
+        val heroAppear = (t / 0.28f).coerceIn(0f, 1f)
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(150.dp)
+                .size(140.dp)
                 .graphicsLayer {
-                    val p = ((t - 0.35f) / 1.05f).coerceIn(0f, 1f)
-                    alpha = p
-                    val s = 0.72f + 0.28f * p
-                    scaleX = s
-                    scaleY = s
+                    translationY = (1f - fallEase) * (-0.46f) * hPx
+                    rotationY = heroRotation
+                    cameraDistance = 12f * density
+                    alpha = heroAppear
+                    val base = 0.70f + 0.30f * fallEase
+                    val flipLift = 1f + 0.08f * sin(PI.toFloat() * heroFlip)
+                    scaleX = base * flipLift
+                    scaleY = base * flipLift
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(150.dp)
-                    .background(Color.White.copy(alpha = 0.45f), CircleShape),
-            )
-            WinterMark(size = 108.dp, color = WinterTheme.IceDeep, strokeWidth = 3.2.dp)
+            if (heroRotation < 180f) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val r = size.minDimension * 0.42f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.85f), Color.Transparent),
+                            center = center,
+                            radius = r * 1.6f,
+                        ),
+                        radius = r * 1.6f,
+                        center = center,
+                    )
+                    drawWinterFlake(
+                        center = center,
+                        radius = r,
+                        color = WinterTheme.IceDeep,
+                        strokeWidth = r * 0.14f,
+                    )
+                }
+            } else {
+                // 翻到背面（≥180°）后换成应用图标
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_full),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                )
+            }
+        }
+        // 图标落定后的两圈扩散雪环
+        val ringT = ((t - 1.85f) / 0.9f).coerceIn(0f, 1f)
+        if (ringT > 0f && ringT < 1f) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val baseR = with(localDensity) { 70.dp.toPx() }
+                for (k in 0..1) {
+                    val rt = ((ringT - k * 0.18f) / (1f - k * 0.18f)).coerceIn(0f, 1f)
+                    if (rt <= 0f) continue
+                    val r = baseR * (1f + rt * 1.4f)
+                    drawCircle(
+                        color = Color.White.copy(alpha = (1f - rt) * 0.7f),
+                        radius = r,
+                        center = center,
+                        style = Stroke(width = with(localDensity) { 3.dp.toPx() } * (1f - rt * 0.5f)),
+                    )
+                }
+            }
         }
         Column(
             modifier = Modifier
@@ -495,7 +579,7 @@ private fun WinterSplashOverlay(
                     color = WinterTheme.Ink,
                 ),
                 modifier = Modifier.graphicsLayer {
-                    val p = ((t - 0.45f) / 0.7f).coerceIn(0f, 1f)
+                    val p = ((t - 1.95f) / 0.55f).coerceIn(0f, 1f)
                     alpha = p
                     translationY = (1f - p) * 18.dp.toPx()
                 },
@@ -510,7 +594,7 @@ private fun WinterSplashOverlay(
                     fontWeight = FontWeight.SemiBold,
                 ),
                 modifier = Modifier.graphicsLayer {
-                    alpha = ((t - 0.60f) / 0.7f).coerceIn(0f, 1f)
+                    alpha = ((t - 2.05f) / 0.55f).coerceIn(0f, 1f)
                 },
             )
             Spacer(Modifier.height(20.dp))
@@ -529,6 +613,43 @@ private fun WinterSplashOverlay(
             }
         }
     }
+}
+
+/** 大雪花：六根主枝 + 每枝两对小分叉，用于冬日启动页飘落与翻转。 */
+private fun DrawScope.drawWinterFlake(center: Offset, radius: Float, color: Color, strokeWidth: Float) {
+    for (k in 0 until 6) {
+        val a = k * PI / 3.0
+        val dx = cos(a).toFloat() * radius
+        val dy = sin(a).toFloat() * radius
+        drawLine(
+            color = color,
+            start = Offset(center.x - dx, center.y - dy),
+            end = Offset(center.x + dx, center.y + dy),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        for (sign in intArrayOf(-1, 1)) {
+            val ba = a + sign * 0.9
+            val px = center.x + dx * 0.62f
+            val py = center.y + dy * 0.62f
+            drawLine(
+                color = color,
+                start = Offset(px, py),
+                end = Offset(px + cos(ba).toFloat() * radius * 0.30f, py + sin(ba).toFloat() * radius * 0.30f),
+                strokeWidth = strokeWidth * 0.8f,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+    drawCircle(color = color, radius = strokeWidth * 0.9f, center = center)
+}
+
+/** 启动页雪花的确定性伪随机（0..1）。 */
+private fun winterRand(i: Int, salt: Int): Float {
+    var x = i * 374761393 + salt * 668265263
+    x = (x xor (x ushr 13)) * 1274126177
+    x = x xor (x ushr 16)
+    return (x and 0x7FFFFFFF) / 2147483647f
 }
 
 // ==================== 时间轴（纯函数，单测覆盖） ====================

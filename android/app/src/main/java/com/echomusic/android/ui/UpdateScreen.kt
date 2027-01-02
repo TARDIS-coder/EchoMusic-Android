@@ -203,12 +203,8 @@ fun UpdateScreen(playback: PlaybackController, repo: MusicRepository, onBack: ()
     LaunchedEffect(ui) {
         val current = ui
         if (current is UpdateUi.Available) {
-            if (current.info.updateCard?.isMajor == true) {
-                // 重大更新使用独立卡片：不播放旧的撕页等待，直接展示新卡片
-                peel.snapTo(1f)
-                revealed = true
-                return@LaunchedEffect
-            }
+            // 重大更新与普通更新共用同一套翻页：先显示旧海报，停留后自动撕开露出新版本卡
+            // （重大更新下面露出的是 MajorUpdateCard，普通更新露出的是 HeroBlock）
             delay(AUTO_PEEL_MS)
             // 撕页与内容入场重叠：卡片进入最后一段时先放出内容动画，撕页彻底结束后再无缝交接
             val peelJob = launch {
@@ -588,21 +584,11 @@ private fun AvailableView(
     onLater: () -> Unit,
     onRecheck: () -> Unit,
 ) {
-    if (info.updateCard?.isMajor == true) {
-        MajorAvailableView(
-            g = g,
-            info = info,
-            downloadState = downloadState,
-            onDownload = onDownload,
-            onCopyLink = onCopyLink,
-            onLater = onLater,
-            onRecheck = onRecheck,
-        )
-        return
-    }
+    val major = info.updateCard?.isMajor == true
     val scroll = rememberScrollState()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val cardW = minOf(304.dp, maxWidth - 48.dp)
+        // 重大更新卡比普通版本卡略宽；旧海报与下方卡片必须同宽同高，撕页后才不会跳位
+        val cardW = if (major) minOf(348.dp, maxWidth - 36.dp) else minOf(304.dp, maxWidth - 48.dp)
         val cardH = cardW * 1.414f
         Box(modifier = Modifier.fillMaxSize()) {
             // 新版本内容（一开始就在旧海报下面，被撕开后露出）
@@ -611,17 +597,31 @@ private fun AvailableView(
                     .fillMaxSize()
                     // 撕页结束前锁定滚动，避免新卡片在旧海报下方被滚走导致两张卡错位
                     .verticalScroll(scroll, enabled = !posterVisible)
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = if (major) 18.dp else 20.dp)
                     .padding(top = LocalPageTopInset.current),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(10.dp))
-                HeroBlock(
-                    g = g,
-                    info = info,
-                    width = cardW,
-                    height = cardH,
-                )
+                if (major) {
+                    // 重大更新：下方露出的是独立重大更新卡（含自己的主视觉文案）
+                    val card = info.updateCard
+                    if (card != null) {
+                        MajorUpdateCard(
+                            g = g,
+                            info = info,
+                            card = card,
+                            width = cardW,
+                            modifier = Modifier.updateEnter(0, ready = revealed),
+                        )
+                    }
+                } else {
+                    HeroBlock(
+                        g = g,
+                        info = info,
+                        width = cardW,
+                        height = cardH,
+                    )
+                }
                 // 下面的内容全部常驻组合，撕页末段起按 70ms 交错上滑淡入（未到入场时机时 alpha = 0）
                 Spacer(Modifier.height(16.dp))
                 NotesCard(
@@ -630,7 +630,7 @@ private fun AvailableView(
                     ready = revealed,
                     modifier = Modifier.updateEnter(0, ready = revealed),
                 )
-                if (info.highlights.size >= 1) {
+                if (!major && info.highlights.size >= 1) {
                     Spacer(Modifier.height(16.dp))
                     HighlightsRow(
                         g = g,
@@ -666,62 +666,6 @@ private fun AvailableView(
                         .padding(top = LocalPageTopInset.current + 10.dp),
                 )
             }
-        }
-    }
-}
-
-/**
- * 重大更新独立卡片视图：主视觉由 updateCard 描述驱动，更新内容 / 下载 / 安装沿用普通更新的组件。
- */
-@Composable
-private fun MajorAvailableView(
-    g: GlassColors,
-    info: UpdateInfo,
-    downloadState: ApkDownloadState,
-    onDownload: () -> Unit,
-    onCopyLink: () -> Unit,
-    onLater: () -> Unit,
-    onRecheck: () -> Unit,
-) {
-    val card = info.updateCard ?: return
-    val scroll = rememberScrollState()
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val cardW = minOf(348.dp, maxWidth - 36.dp)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scroll)
-                .padding(horizontal = 18.dp)
-                .padding(top = LocalPageTopInset.current),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(10.dp))
-            MajorUpdateCard(
-                g = g,
-                info = info,
-                card = card,
-                width = cardW,
-                modifier = Modifier.updateEnter(0, ready = true),
-            )
-            Spacer(Modifier.height(16.dp))
-            NotesCard(
-                g = g,
-                info = info,
-                ready = true,
-                modifier = Modifier.updateEnter(1, ready = true),
-            )
-            Spacer(Modifier.height(18.dp))
-            UpdateActions(
-                g = g,
-                info = info,
-                downloadState = downloadState,
-                ready = true,
-                onDownload = onDownload,
-                onCopyLink = onCopyLink,
-                onLater = onLater,
-                onRecheck = onRecheck,
-            )
-            Spacer(Modifier.height(28.dp))
         }
     }
 }

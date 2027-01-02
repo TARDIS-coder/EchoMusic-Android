@@ -239,6 +239,8 @@ private const val LYRIC_SETTLE_DP = 5f
 // 全屏歌词页固定配色：不读取主题色 / 主题墨色。页面始终是深色，白字与灰字在任何主题下都保持对比度。
 private val LyricPlayedColor = Color.White
 private val LyricUnplayedColor = Color(0xFFA6A9B2)
+/** 逐字行里当前行「还没唱到」的字：比普通未播放行更暗一档，和纯白已唱部分形成明显反差。 */
+private val LyricActiveUnsungColor = Color(0xFF7B7F8B)
 private val LyricChromePrimary = Color(0xFFF4F5F7)
 private val LyricChromeSecondary = Color(0xFFB8BBC3)
 private val LyricChromeFaint = Color(0xFF8E929B)
@@ -3306,7 +3308,7 @@ private fun PlayerLyricLine(
             Box(modifier = Modifier.padding(vertical = 10.dp).then(layer)) {
                 Text(
                     text = line.text,
-                    color = LyricUnplayedColor,
+                    color = LyricActiveUnsungColor,
                     style = textStyle,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -3318,13 +3320,13 @@ private fun PlayerLyricLine(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        // 柔和扫光边缘：亮部前沿带 18dp 渐隐，不再用硬 clipRect 切出一个生硬的分界。
-                        // Offscreen 只包住这一层渐变文字，DstIn 遮罩不会影响底下的淡墨色全文。
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            val w = size.width.coerceAtLeast(1f)
-                            val edge = 18.dp.toPx().coerceAtMost(w * 0.40f)
+                            // 扫光边缘：亮部前沿保留约 7dp 的短渐隐 —— 既有柔边又不至于把「唱到哪」糊掉。
+                            // Offscreen 只包住这一层渐变文字，DstIn 遮罩不会影响底下的淡墨色全文。
+                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                val w = size.width.coerceAtLeast(1f)
+                                val edge = 7.dp.toPx().coerceAtMost(w * 0.40f)
                             val front = (w + edge) * progress.coerceIn(0f, 1f)
                             val fadeStart = ((front - edge) / w).coerceIn(0f, 1f)
                             val fadeEnd = (front / w).coerceIn(0f, 1f)
@@ -3348,19 +3350,26 @@ private fun PlayerLyricLine(
                     modifier = Modifier
                         .fillMaxWidth()
                         .graphicsLayer {
-                            this.alpha = 0.80f
+                            this.alpha = 0.95f
                             compositingStrategy = CompositingStrategy.Offscreen
                         }
                         .drawWithContent {
                             drawContent()
                             val w = size.width.coerceAtLeast(1f)
-                            val front = (w * progress.coerceIn(0f, 1f)) / w
+                            val front = progress.coerceIn(0f, 1f)
+                            val s = front.coerceIn(0.001f, 0.999f)
+                            val band = (30.dp.toPx() / w).coerceIn(0.02f, 0.45f)
+                            val lo = (s - band).coerceAtLeast(0f)
+                            val hi = (s + band).coerceAtMost(1f)
+                            val stops = buildList {
+                                add(0f to Color.Transparent)
+                                if (lo > 0.0015f) add(lo to Color.Transparent)
+                                add(s to Color.White)
+                                if (hi < 0.9985f) add(hi to Color.Transparent)
+                                add(1f to Color.Transparent)
+                            }
                             drawRect(
-                                brush = Brush.horizontalGradient(
-                                    0f to Color.Transparent,
-                                    front.coerceIn(0.001f, 0.999f) to Color.White,
-                                    1f to Color.Transparent,
-                                ),
+                                brush = Brush.horizontalGradient(*stops.toTypedArray()),
                                 blendMode = BlendMode.DstIn,
                             )
                         },
