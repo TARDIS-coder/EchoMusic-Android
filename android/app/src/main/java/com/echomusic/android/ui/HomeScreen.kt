@@ -181,6 +181,20 @@ private fun HomeContent(
         return
     }
 
+    // 冬日应用主题：独立的雪景首页（雪景今日推荐 + FM + 榜单 + 歌单），不复用默认玻璃首页
+    if (LocalWinter.current) {
+        WinterHomeContent(
+            data = data,
+            playback = playback,
+            greeting = greeting,
+            onOpenSearch = onOpenSearch,
+            onOpenPlaylist = onOpenPlaylist,
+            onOpenFm = onOpenFm,
+            onOpenPlayer = onOpenPlayer,
+        )
+        return
+    }
+
     GlassSceneScaffold(
         overlay = {
             Box(

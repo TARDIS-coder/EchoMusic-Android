@@ -66,6 +66,7 @@ import com.echomusic.android.ui.components.LocalPageTopInset
 import com.echomusic.android.ui.components.PlayTriangle
 import com.echomusic.android.ui.components.Waveform
 import com.echomusic.android.ui.components.GlassSortPill
+import com.echomusic.android.ui.components.WinterMark
 import com.echomusic.android.ui.components.SortDialog
 import com.echomusic.android.ui.components.SortOption
 import com.echomusic.android.ui.components.focusRing
@@ -73,6 +74,8 @@ import com.echomusic.android.ui.components.liquidClickable
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.AnimeTheme
 import com.echomusic.android.ui.theme.LocalAnime
+import com.echomusic.android.ui.theme.LocalWinter
+import com.echomusic.android.ui.theme.WinterTheme
 import com.echomusic.android.ui.theme.glassBackground
 
 /** 「收藏」页内的两个分段：我的收藏 / 我的歌单（歌单从「我的」页搬来）。 */
@@ -133,6 +136,10 @@ fun FavoritesScreen(
                                 .background(AnimeTheme.Paper),
                         )
                         Spacer(Modifier.width(10.dp))
+                    }
+                    if (LocalWinter.current) {
+                        WinterMark(size = 22.dp, color = WinterTheme.IceDeep, strokeWidth = 1.8.dp)
+                        Spacer(Modifier.width(8.dp))
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(

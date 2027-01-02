@@ -121,7 +121,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -183,13 +185,16 @@ import com.echomusic.android.player.PlayerUiState
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.GlassButton
 import com.echomusic.android.ui.components.GlassSheet
+import com.echomusic.android.ui.components.WinterBackdrop
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.AuroraBlob
 import com.echomusic.android.ui.theme.AnimeBackdrop
 import com.echomusic.android.ui.theme.GlassColors
 import com.echomusic.android.ui.theme.LocalBackdrop
 import com.echomusic.android.ui.theme.LocalAnime
+import com.echomusic.android.ui.theme.LocalWinter
 import com.echomusic.android.ui.theme.LocalGlassColors
+import com.echomusic.android.ui.theme.WinterTheme
 import com.echomusic.android.ui.theme.glass
 import com.echomusic.android.ui.theme.glassBackground
 import com.kyant.backdrop.drawBackdrop
@@ -908,6 +913,10 @@ private fun PlayerAurora(p: PlayerPalette, song: Song?, modifier: Modifier = Mod
         AnimePlayerAurora(song = song, modifier = modifier)
         return
     }
+    if (LocalWinter.current) {
+        WinterPlayerAurora(song = song, modifier = modifier)
+        return
+    }
     val transition = rememberInfiniteTransition(label = "player-aurora")
     val t1 = transition.animateFloat(
         0f, 1f,
@@ -1074,6 +1083,37 @@ private fun AnimePlayerAurora(song: Song?, modifier: Modifier = Modifier) {
                 .fillMaxWidth(0.86f)
                 .fillMaxHeight(0.78f)
                 .graphicsLayer { alpha = 0.22f },
+        )
+    }
+}
+
+/**
+ * 冬日播放页背景：冰蓝雪景（冰月 / 极光 / 雪丘 / 冰晶）+ 一层很淡的封面色彩氛围。
+ * 与默认「流体封面 + 柔光斑」和白猫日和「纸感底 + 角色立绘」是三套完全不同的氛围。
+ */
+@Composable
+private fun WinterPlayerAurora(song: Song?, modifier: Modifier = Modifier) {
+    Box(modifier = modifier) {
+        WinterBackdrop(Modifier.fillMaxSize())
+        ArtworkAtmosphere(
+            url = song?.coverUrl,
+            alpha = 0.10f,
+            blurRadius = 64.dp,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // 顶部冷白高光，让封面舞台从雪景里浮出来
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
+                            center = Offset(size.width * 0.5f, -size.height * 0.05f),
+                            radius = size.height * 0.72f,
+                        ),
+                    )
+                },
         )
     }
 }
@@ -2377,6 +2417,10 @@ private fun LyricsBackdrop(
         AnimeLyricsBackdrop(coverUrl = coverUrl, modifier = modifier)
         return
     }
+    if (LocalWinter.current) {
+        WinterLyricsBackdrop(coverUrl = coverUrl, modifier = modifier)
+        return
+    }
     val transition = rememberInfiniteTransition(label = "lyrics-backdrop")
     val b1 = transition.animateFloat(
         0f, 1f,
@@ -2543,6 +2587,135 @@ private fun LyricsBackdrop(
                 },
         )
     }
+}
+
+/**
+ * 冬日的沉浸歌词背景：固定深蓝雪夜 —— 冰月、极光弧带、缓慢飘落的雪与星点。
+ * 仍是固定深色页面，歌词保持已播放白 / 未播放灰的语义；雪花 / 极光只在绘制阶段读动画值。
+ */
+@Composable
+private fun WinterLyricsBackdrop(coverUrl: String?, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "winter-lyrics")
+    val slow by transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(17000, easing = LinearEasing), RepeatMode.Restart),
+        label = "winter-lyrics-slow",
+    )
+    val fast by transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
+        label = "winter-lyrics-fast",
+    )
+    val twinkle by transition.animateFloat(
+        0.35f, 0.9f,
+        infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Reverse),
+        label = "winter-lyrics-twinkle",
+    )
+    Box(
+        modifier = modifier.background(
+            Brush.verticalGradient(listOf(Color(0xFF0B2036), Color(0xFF12314F), Color(0xFF0A1B2E))),
+        ),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val s = minOf(w, h)
+            // 冰月
+            val moon = Offset(w * 0.80f, h * 0.16f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFE8F6FF).copy(alpha = 0.42f),
+                        Color(0xFF9FD3FF).copy(alpha = 0.12f),
+                        Color.Transparent,
+                    ),
+                    center = moon,
+                    radius = s * 0.44f,
+                ),
+                radius = s * 0.44f,
+                center = moon,
+            )
+            drawCircle(color = Color(0xFFEAF7FF).copy(alpha = 0.86f), radius = s * 0.062f, center = moon)
+            // 极光弧带（随 slow 缓慢起伏）
+            drawArc(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFF7FD0FF).copy(alpha = 0.20f),
+                        Color(0xFF9AE4FF).copy(alpha = 0.05f),
+                        Color.Transparent,
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(w, h * 0.5f),
+                ),
+                startAngle = 200f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(-w * 0.20f, -h * 0.40f + slow * 28f),
+                size = Size(w * 1.4f, h * 0.95f),
+                style = Stroke(width = s * 0.05f, cap = StrokeCap.Round),
+            )
+            drawArc(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.Transparent, Color(0xFFB9E3FF).copy(alpha = 0.12f), Color.Transparent),
+                    start = Offset.Zero,
+                    end = Offset(w, h * 0.6f),
+                ),
+                startAngle = 198f,
+                sweepAngle = 146f,
+                useCenter = false,
+                topLeft = Offset(-w * 0.08f, -h * 0.46f + slow * 20f),
+                size = Size(w * 1.3f, h * 0.98f),
+                style = Stroke(width = s * 0.018f, cap = StrokeCap.Round),
+            )
+            // 星点
+            for (i in 0 until 22) {
+                val fx = winterUnit(i, 1)
+                val fy = winterUnit(i, 2) * 0.68f
+                drawCircle(
+                    color = Color(0xFFEAF7FF).copy(alpha = twinkle * (0.35f + 0.5f * winterUnit(i, 3))),
+                    radius = s * (0.0022f + 0.0028f * winterUnit(i, 4)),
+                    center = Offset(w * fx, h * fy),
+                )
+            }
+            // 飘雪：两组不同速度，避免同时落下的整齐感
+            for (i in 0 until 54) {
+                val fx = winterUnit(i + 40, 11)
+                val phase = winterUnit(i + 40, 12)
+                val speedMix = winterUnit(i + 40, 13)
+                val cycle = ((if (speedMix > 0.55f) fast else slow) * (0.8f + speedMix * 0.6f) + phase) % 1f
+                val radius = s * (0.004f + 0.006f * winterUnit(i + 40, 14))
+                val x = w * fx + sin(cycle * TAU * 1.2f + phase * TAU) * s * 0.02f
+                val y = -s * 0.05f + cycle * h * 1.05f
+                drawCircle(
+                    color = Color(0xFFDFF2FF).copy(alpha = 0.35f + 0.45f * winterUnit(i + 40, 15)),
+                    radius = radius,
+                    center = Offset(x, y),
+                )
+            }
+        }
+        // 固定深色幕，保证白 / 灰歌词对比度
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color(0x990A1420),
+                        0.42f to Color(0x660A1420),
+                        1f to Color(0x990A1420),
+                    ),
+                ),
+        )
+    }
+}
+
+private const val TAU = 6.2831855f
+
+private fun winterUnit(i: Int, salt: Int): Float {
+    var x = i * 374761393 + salt * 668265263
+    x = (x xor (x ushr 13)) * 1274126177
+    x = x xor (x ushr 16)
+    return (x and 0x7FFFFFFF) / 2147483647f
 }
 
 /**
@@ -2970,12 +3143,22 @@ private fun ImmersiveLyricList(
             )
         }
 
+        // 进入全屏歌词时整列轻微淡入 + 上浮，避免一打开就「糊」在屏幕上
+        val appear = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            appear.animateTo(
+                1f,
+                tween(460, easing = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)),
+            )
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
                     compositingStrategy = CompositingStrategy.Offscreen
+                    alpha = appear.value
+                    translationY = (1f - appear.value) * 18.dp.toPx()
                 }
                 .drawWithContent {
                     drawContent()
@@ -3003,6 +3186,7 @@ private fun ImmersiveLyricList(
                     distance = distance,
                     positionMs = if (i == currentIndex) smoothPos else positionMs,
                     played = i < currentIndex,
+                    isPlaying = isPlaying,
                     settle = settle,
                     onSeek = onSeek,
                     modifier = Modifier.fillMaxWidth(),
@@ -3032,6 +3216,7 @@ private fun PlayerLyricLine(
     distance: Int,
     positionMs: Long,
     played: Boolean,
+    isPlaying: Boolean,
     settle: Animatable<Float, *>,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -3080,6 +3265,14 @@ private fun PlayerLyricLine(
         animationSpec = LyricIndicatorSpring,
         label = "lyric-active-presence",
     )
+    // 播放中当前行轻微「呼吸」：3.6s 一个来回的 0.8% 缩放，让定格的高亮行保持一点生命力。
+    val breathe = rememberInfiniteTransition(label = "lyric-breathe")
+    val breatheValue by breathe.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Reverse),
+        label = "lyric-breathe-value",
+    )
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
@@ -3093,8 +3286,9 @@ private fun PlayerLyricLine(
         contentAlignment = Alignment.Center,
     ) {
         val layer = Modifier.graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
+            val breath = 1f + 0.008f * breatheValue * (if (active && isPlaying) activePresence else 0f)
+            scaleX = scale.value * breath
+            scaleY = scale.value * breath
             this.alpha = alpha
             // 只有当前行在单步换行时做一个 5dp 的局部回稳，旧当前行和其他行完全不动
             translationY = if (active) settle.value else 0f
@@ -3145,6 +3339,32 @@ private fun PlayerLyricLine(
                             )
                         },
                 )
+                // 扫光前沿高光带：以已唱到的位置为峰值做一条柔和高光，强化逐字「点亮」的瞬间
+                Text(
+                    text = line.text,
+                    color = Color(0xFFF4FBFF),
+                    style = textStyle,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            this.alpha = 0.80f
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            val w = size.width.coerceAtLeast(1f)
+                            val front = (w * progress.coerceIn(0f, 1f)) / w
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    0f to Color.Transparent,
+                                    front.coerceIn(0.001f, 0.999f) to Color.White,
+                                    1f to Color.Transparent,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        },
+                )
             }
         } else {
             Text(
@@ -3167,7 +3387,8 @@ private fun PlayerLyricLine(
                 .height(3.dp)
                 .graphicsLayer {
                     this.alpha = activePresence
-                    scaleX = 0.6f + 0.4f * activePresence
+                    val puls = 0.92f + 0.08f * breatheValue
+                    scaleX = (0.6f + 0.4f * activePresence) * (if (active && isPlaying) puls else 1f)
                 }
                 .background(Color.White, RoundedCornerShape(50)),
         )

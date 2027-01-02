@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.echomusic.android.data.AppStyle
 import com.echomusic.android.ui.components.snowCap
+import com.echomusic.android.ui.components.WinterBackdrop
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -468,6 +469,11 @@ fun AuroraBlob(color: Color, size: Dp, modifier: Modifier = Modifier, intensity:
 fun GlassBackdrop(modifier: Modifier = Modifier) {
     if (LocalAnime.current) {
         AnimeBackdrop(modifier)
+        return
+    }
+    // 冬日主题：独立的雪景背景（冰月 / 极光 / 雪丘 / 冰晶），不再使用默认渐变 + 柔光斑
+    if (LocalWinter.current) {
+        WinterBackdrop(modifier)
         return
     }
     val g = LocalGlassColors.current

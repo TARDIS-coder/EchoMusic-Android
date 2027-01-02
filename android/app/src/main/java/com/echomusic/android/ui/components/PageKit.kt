@@ -89,6 +89,7 @@ import com.echomusic.android.ui.theme.LocalGlassStyle
 import com.echomusic.android.ui.theme.LocalLiquidGlassTheme
 import com.echomusic.android.ui.theme.LocalAnime
 import com.echomusic.android.ui.theme.LocalWinter
+import com.echomusic.android.ui.theme.WinterTheme
 import com.echomusic.android.ui.theme.glassBackground
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -236,6 +237,18 @@ fun PageTopBar(
         )
         return
     }
+    if (LocalWinter.current) {
+        WinterPageTopBar(
+            title = title,
+            onBack = onBack,
+            modifier = modifier,
+            subtitle = subtitle,
+            backIcon = backIcon,
+            backDescription = backDescription,
+            trailing = trailing,
+        )
+        return
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -366,6 +379,75 @@ private fun AnimePageTopBar(
     }
 }
 
+/** 冬日的悬浮顶栏：结霜玻璃胶囊 + 顶部积雪，标题前带雪花标。 */
+@Composable
+private fun WinterPageTopBar(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    subtitle: String?,
+    backIcon: ImageVector,
+    backDescription: String,
+    trailing: (@Composable RowScope.() -> Unit)?,
+) {
+    val shape = RoundedCornerShape(27.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 6.dp)
+            .height(54.dp)
+            .glassBackground(shape, light = true, elevation = 10.dp)
+            .snowCap(shape, seed = 9, intensity = 0.8f)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .glassBackground(CircleShape, light = true, elevation = 2.dp)
+                    .liquidClickable(shape = CircleShape, haptic = true, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = backIcon,
+                    contentDescription = backDescription,
+                    tint = WinterTheme.Ink,
+                )
+            }
+        } else {
+            Spacer(Modifier.width(12.dp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                WinterMark(size = 15.dp, color = WinterTheme.IceDeep, strokeWidth = 1.3.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = WinterTheme.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = WinterTheme.InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 21.dp),
+                )
+            }
+        }
+        trailing?.invoke(this)
+    }
+}
+
 /**
  * 详情页统一外壳：居中 + 最大宽度 + 状态栏留白。
  *
@@ -399,6 +481,20 @@ fun GlassPage(
             trailing = trailing,
             maxWidth = maxWidth,
             heroArt = animeHero,
+            content = content,
+        )
+        return
+    }
+    if (LocalWinter.current) {
+        WinterPage(
+            title = title,
+            onBack = onBack,
+            modifier = modifier,
+            subtitle = subtitle,
+            backIcon = backIcon,
+            backDescription = backDescription,
+            trailing = trailing,
+            maxWidth = maxWidth,
             content = content,
         )
         return
@@ -458,6 +554,45 @@ private fun AnimePage(
             val art = heroArt ?: animePageArt(title)
             AnimePageHero(
                 art = art,
+                title = title,
+                subtitle = subtitle,
+                modifier = Modifier.padding(top = 4.dp),
+                height = 124.dp,
+                onBack = onBack,
+                backIcon = backIcon,
+                backDescription = backDescription,
+                trailing = trailing,
+            )
+            Spacer(Modifier.height(6.dp))
+            CompositionLocalProvider(LocalPageTopInset provides 0.dp) {
+                Column(modifier = Modifier.fillMaxSize(), content = content)
+            }
+        }
+    }
+}
+
+/** 冬日主题的详情页外壳：雪景头图 + 内容，不再使用悬浮玻璃顶栏。 */
+@Composable
+private fun WinterPage(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    subtitle: String?,
+    backIcon: ImageVector,
+    backDescription: String,
+    trailing: (@Composable RowScope.() -> Unit)?,
+    maxWidth: Dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(modifier)
+            .statusBarsPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(modifier = Modifier.widthIn(max = maxWidth).fillMaxSize()) {
+            WinterPageHero(
                 title = title,
                 subtitle = subtitle,
                 modifier = Modifier.padding(top = 4.dp),

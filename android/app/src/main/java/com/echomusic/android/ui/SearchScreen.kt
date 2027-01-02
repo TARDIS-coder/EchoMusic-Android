@@ -59,6 +59,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echomusic.android.core.Format
 import com.echomusic.android.R
@@ -87,8 +89,11 @@ import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.glassBackground
 import com.echomusic.android.ui.theme.AnimeTheme
 import com.echomusic.android.ui.theme.LocalAnime
+import com.echomusic.android.ui.theme.LocalWinter
+import com.echomusic.android.ui.theme.WinterTheme
 import kotlinx.coroutines.launch
 import com.echomusic.android.ui.components.GlassSegmentedTabs
+import com.echomusic.android.ui.components.WinterMark
 
 @Composable
 fun SearchScreen(
@@ -214,6 +219,30 @@ fun SearchScreen(
                         eyebrow = "SEARCH & DISCOVER",
                         modifier = Modifier.padding(top = 8.dp),
                     )
+                } else if (LocalWinter.current) {
+                    Row(
+                        modifier = Modifier.padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        WinterMark(size = 24.dp, color = WinterTheme.IceDeep, strokeWidth = 1.9.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = "WINTER EDITION",
+                                style = TextStyle(
+                                    fontSize = 9.sp,
+                                    letterSpacing = 1.4.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = WinterTheme.IceDeep,
+                                ),
+                            )
+                            Text(
+                                text = "搜索",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = WinterTheme.Ink,
+                            )
+                        }
+                    }
                 } else {
                     Text("搜索", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
                 }

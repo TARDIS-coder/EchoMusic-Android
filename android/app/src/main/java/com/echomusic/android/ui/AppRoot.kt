@@ -70,6 +70,8 @@ import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.MiniPlayer
 import com.echomusic.android.ui.components.AnimeMiniPlayer
 import com.echomusic.android.ui.components.AnimeNavBar
+import com.echomusic.android.ui.components.WinterMiniPlayer
+import com.echomusic.android.ui.components.WinterNavBar
 import com.echomusic.android.ui.components.LocalBottomContentInset
 import com.echomusic.android.ui.components.focusRing
 import com.echomusic.android.ui.theme.GlassBackdrop
@@ -363,6 +365,7 @@ private fun MainScaffold(
     val navBarStyle by Session.navBarStyleFlow.collectAsStateWithLifecycle()
     val backdrop = LocalBackdrop.current
     val anime = appTheme == AppTheme.ANIME
+    val winter = appTheme == AppTheme.WINTER
     // 液态玻璃底栏需要背景层 + Android 12+（模糊），否则自动用原版玻璃导航条
     // 应用主题（冬日 / 白猫日和）完全接管底栏；只有普通主题才跟随「底栏风格」。
     val liquidNavBar = appTheme == AppTheme.DEFAULT &&
@@ -467,6 +470,13 @@ private fun MainScaffold(
                             Spacer(Modifier.height(8.dp))
                         }
                         AnimeNavBar(selected = tab, onSelect = onTab)
+                    } else if (winter) {
+                        // 冬日主题使用独立的结霜玻璃底栏与迷你播放器（顶部积雪 + 冰蓝胶囊）
+                        if (state.current != null) {
+                            WinterMiniPlayer(playback = playback, onOpen = onOpenPlayer)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        WinterNavBar(selected = tab, onSelect = onTab)
                     } else {
                         if (state.current != null) {
                             MiniPlayer(playback = playback, onOpen = onOpenPlayer)

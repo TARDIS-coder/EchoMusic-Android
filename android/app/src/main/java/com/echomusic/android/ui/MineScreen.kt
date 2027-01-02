@@ -58,6 +58,7 @@ import com.echomusic.android.player.PlaybackController
 import com.echomusic.android.ui.components.CoverImage
 import com.echomusic.android.ui.components.AnimeQuoteCard
 import com.echomusic.android.ui.components.AnimeTitleFont
+import com.echomusic.android.ui.components.WinterMark
 import com.echomusic.android.ui.components.GlassSceneScaffold
 import com.echomusic.android.ui.components.LocalBottomContentInset
 import com.echomusic.android.ui.components.PlayTriangle
@@ -70,6 +71,8 @@ import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import com.echomusic.android.R
 import com.echomusic.android.ui.theme.LocalAnime
+import com.echomusic.android.ui.theme.LocalWinter
+import com.echomusic.android.ui.theme.WinterTheme
 import com.echomusic.android.ui.theme.AnimeTheme
 
 /**
@@ -228,6 +231,10 @@ private fun MineTopBar(onSettings: () -> Unit) {
                     .background(AnimeTheme.Paper),
             )
             Spacer(Modifier.width(10.dp))
+        }
+        if (LocalWinter.current) {
+            WinterMark(size = 22.dp, color = WinterTheme.IceDeep, strokeWidth = 1.8.dp)
+            Spacer(Modifier.width(8.dp))
         }
         Text(
             text = "我的",
@@ -417,6 +424,28 @@ private fun ProfileCover(session: SessionInfo) {
                                 Color.White.copy(alpha = 0.28f),
                                 Color.Transparent,
                                 Color.White.copy(alpha = 0.22f),
+                            ),
+                        ),
+                ),
+            )
+        } else if (LocalWinter.current) {
+            // 冬日：没有账号背景图时用雪地插画作资料卡封面
+            Image(
+                painter = painterResource(R.drawable.anime_blue_snow),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.10f),
+                                Color.Transparent,
+                                Color(0xFFF2F9FF).copy(alpha = 0.55f),
                             ),
                         ),
                     ),

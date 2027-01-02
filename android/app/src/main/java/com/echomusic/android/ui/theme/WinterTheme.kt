@@ -24,6 +24,16 @@ object WinterTheme {
     val Ink = Color(0xFF13263F)
     val InkSecondary = Color(0xFF47658A)
 
+    /** 雪白、霜白、冰蓝与夜空色：冬日前端（底栏 / 迷你播放器 / 头图 / 雪景）共用。 */
+    val Snow = Color(0xFFFFFFFF)
+    val Frost = Color(0xFFEAF5FF)
+    val FrostDeep = Color(0xFFC4E0FA)
+    val Ice = Color(0xFF93C7F2)
+    val IceDeep = Color(0xFF2E7BC4)
+    val Night = Color(0xFF0E2A47)
+    val NightDeep = Color(0xFF071A2E)
+    val Moon = Color(0xFFF6FCFF)
+
     /** 天空 / 雪地渐变的三个色标。 */
     val Gradient = listOf(Color(0xFFD3E8FF), Color(0xFFF0F8FF), Color(0xFFDDEEFF))
 

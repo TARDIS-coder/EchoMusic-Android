@@ -46,10 +46,14 @@ import androidx.compose.ui.unit.sp
 import com.echomusic.android.R
 import com.echomusic.android.ui.components.AnimePill
 import com.echomusic.android.ui.components.AnimeTitleFont
+import com.echomusic.android.ui.components.WinterMark
+import com.echomusic.android.ui.components.WinterScene
 import com.echomusic.android.ui.theme.AnimeBackdrop
 import com.echomusic.android.ui.theme.AnimeTheme
 import com.echomusic.android.ui.theme.LocalGlassColors
 import com.echomusic.android.ui.theme.LocalAnime
+import com.echomusic.android.ui.theme.LocalWinter
+import com.echomusic.android.ui.theme.WinterTheme
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -88,6 +92,15 @@ fun SplashOverlay(
 ) {
     if (LocalAnime.current) {
         AnimeSplashOverlay(
+            onFinished = onFinished,
+            modifier = modifier,
+            contentReady = contentReady,
+            onFadeReady = onFadeReady,
+        )
+        return
+    }
+    if (LocalWinter.current) {
+        WinterSplashOverlay(
             onFinished = onFinished,
             modifier = modifier,
             contentReady = contentReady,
@@ -382,6 +395,136 @@ private fun AnimeSplashOverlay(
                         .fillMaxWidth((t / SPLASH_FADE_START).coerceIn(0f, 1f))
                         .height(3.dp)
                         .background(AnimeTheme.BlueDeep, CircleShape),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 冬日启动画面：雪景（冰月 / 极光 / 雪丘）+ 中央大雪花 + 冬日标题。
+ * 与白猫日和一致，沿用 [SplashOverlay] 的 3.30s 时间轴与 2.92s 淡出交接。
+ */
+@Composable
+private fun WinterSplashOverlay(
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentReady: Boolean = true,
+    onFadeReady: () -> Unit = {},
+) {
+    var t by remember { mutableFloatStateOf(0f) }
+    val latestContentReady by rememberUpdatedState(contentReady)
+    val latestOnFadeReady by rememberUpdatedState(onFadeReady)
+    LaunchedEffect(Unit) {
+        val start = withFrameNanos { it }
+        var clockStart = start
+        var holdingAtFade = false
+        var fadeSignalSent = false
+        while (true) {
+            val now = withFrameNanos { it }
+            if (holdingAtFade) {
+                if (!latestContentReady) {
+                    t = SPLASH_FADE_START
+                    continue
+                }
+                clockStart = now - (SPLASH_FADE_START * 1_000_000_000f).toLong()
+                holdingAtFade = false
+            }
+            val elapsed = (now - clockStart) / 1_000_000_000f
+            if (!holdingAtFade && elapsed >= SPLASH_FADE_START && !latestContentReady) {
+                holdingAtFade = true
+                t = SPLASH_FADE_START
+                if (!fadeSignalSent) {
+                    fadeSignalSent = true
+                    latestOnFadeReady()
+                }
+                continue
+            }
+            if (elapsed >= SPLASH_DURATION) {
+                t = SPLASH_DURATION
+                break
+            }
+            t = elapsed
+        }
+        onFinished()
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = splashFade(t) }
+            .background(Brush.verticalGradient(WinterTheme.Gradient)),
+    ) {
+        WinterScene(Modifier.fillMaxSize(), showHills = true, starCount = 14)
+        // 中央雪花：弹性放大出现
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(150.dp)
+                .graphicsLayer {
+                    val p = ((t - 0.35f) / 1.05f).coerceIn(0f, 1f)
+                    alpha = p
+                    val s = 0.72f + 0.28f * p
+                    scaleX = s
+                    scaleY = s
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(150.dp)
+                    .background(Color.White.copy(alpha = 0.45f), CircleShape),
+            )
+            WinterMark(size = 108.dp, color = WinterTheme.IceDeep, strokeWidth = 3.2.dp)
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp)
+                .padding(bottom = 72.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Frostune",
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 34.sp,
+                    lineHeight = 42.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp,
+                    color = WinterTheme.Ink,
+                ),
+                modifier = Modifier.graphicsLayer {
+                    val p = ((t - 0.45f) / 0.7f).coerceIn(0f, 1f)
+                    alpha = p
+                    translationY = (1f - p) * 18.dp.toPx()
+                },
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "冬日 · 雪落时也要好好听歌",
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 13.sp,
+                    letterSpacing = 2.2.sp,
+                    color = WinterTheme.IceDeep,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                modifier = Modifier.graphicsLayer {
+                    alpha = ((t - 0.60f) / 0.7f).coerceIn(0f, 1f)
+                },
+            )
+            Spacer(Modifier.height(20.dp))
+            Box(
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(3.dp)
+                    .background(WinterTheme.FrostDeep, CircleShape),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth((t / SPLASH_FADE_START).coerceIn(0f, 1f))
+                        .height(3.dp)
+                        .background(WinterTheme.IceDeep, CircleShape),
                 )
             }
         }
